@@ -1,0 +1,112 @@
+[
+  {
+    "title": "Circular loop on axis",
+    "group": "Electromagnetics",
+    "unit": "µT",
+    "measured": 1.84149428763598,
+    "expected": 1.84149428763598,
+    "tolerance": 1e-8,
+    "passed": true,
+    "detail": "A 0.25 m loop carrying 1 A, sampled 0.12 m along its axis."
+  },
+  {
+    "title": "Coaxial mutual inductance",
+    "group": "Electromagnetics",
+    "unit": "µH",
+    "measured": 0.4940784630798271,
+    "expected": 0.49407846308,
+    "tolerance": 1e-8,
+    "passed": true,
+    "detail": "Two one-turn loops of radius 1 m and axial separation 1 m. Reference from the Maxwell elliptic-integral formula."
+  },
+  {
+    "title": "Long-solenoid inductance",
+    "group": "Electromagnetics",
+    "unit": "mH",
+    "measured": 10.354847181955623,
+    "expected": 11.198793373806065,
+    "tolerance": 0.8959034699044852,
+    "passed": true,
+    "detail": "3 m long solenoid, mean radius 0.1025 m. The tolerance includes finite-length and winding-thickness corrections."
+  },
+  {
+    "title": "Magnetic pressure",
+    "group": "Mechanics",
+    "unit": "MPa",
+    "measured": 1.5915494309189533,
+    "expected": 1.591549431,
+    "tolerance": 1e-8,
+    "passed": true,
+    "detail": "Vacuum field of 2 T. Magnetic pressure equals B²/(2µ₀)."
+  },
+  {
+    "title": "Thin-wall hoop stress",
+    "group": "Mechanics",
+    "unit": "MPa",
+    "measured": 100.0,
+    "expected": 100.0,
+    "tolerance": 1e-8,
+    "passed": true,
+    "detail": "A 20 mm wall of radius 0.4 m under 5 MPa uniform pressure."
+  },
+  {
+    "title": "Exterior field energy",
+    "group": "Consistency",
+    "unit": "kJ",
+    "measured": 183.6603599126305,
+    "expected": 186.23602901759162,
+    "tolerance": 18.62360290175916,
+    "passed": true,
+    "detail": "Whole-space field integration with rational tails versus one half IᵀLI on the baseline assembly."
+  },
+  {
+    "title": "Magnetic virial balance",
+    "group": "Consistency",
+    "unit": "kJ",
+    "measured": 190.82614288746583,
+    "expected": 186.23602901759162,
+    "tolerance": 14.89888232140733,
+    "passed": true,
+    "detail": "Equilibrium section-resultant stress trace versus inductive energy in the baseline assembly."
+  },
+  {
+    "title": "Winding mesh refinement",
+    "group": "Consistency",
+    "unit": "kJ",
+    "measured": 186.23602901759162,
+    "expected": 186.69924297690415,
+    "tolerance": 2.24039091572285,
+    "passed": true,
+    "detail": "Compare winding mesh levels 5 and 7 with identical physical current, fill and envelope."
+  },
+  {
+    "title": "Kozak SMES stack",
+    "group": "Published comparison",
+    "unit": "H",
+    "measured": 0.8990338089657326,
+    "expected": 1.0,
+    "tolerance": 0.15,
+    "passed": true,
+    "detail": "Kozak et al. (2010), Table 1. Seven homogenized double pancakes. Uncertain winding positions dominate the comparison."
+  },
+  {
+    "title": "Force-balanced torus derivative",
+    "group": "Published comparison",
+    "unit": "1",
+    "measured": -6.066426623274834e-10,
+    "expected": 0.0,
+    "tolerance": 1e-8,
+    "passed": true,
+    "detail": "Sato et al. (1998), thin-torus reference for ∂L/∂R at A = 3. Tests the reference equation only. Helical mechanics is a future extension."
+  },
+  {
+    "title": "REBCO perpendicular critical current",
+    "group": "Published comparison",
+    "unit": "A/mm²",
+    "measured": 2885.4699847047,
+    "expected": 2885.47,
+    "tolerance": 0.1,
+    "passed": true,
+    "detail": "SP066 tape, 20 K and 1 T normal to the tape, assumed engineering thickness 0.100 mm. Wimbush et al., dataset v3."
+  }
+]
