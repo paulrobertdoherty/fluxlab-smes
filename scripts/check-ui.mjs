@@ -423,6 +423,13 @@ assert.ok(doc.querySelector(".view-notice"));
 await click("Lorentz force vectors");
 assert.ok(doc.querySelector(".force-key"));
 await click("3D model");
+const imported = JSON.parse(await readFile("examples/study.json", "utf8")).config;
+Object.assign(imported, {family:"curve_3d",count:1,radius:0.4,build:0.03,height:0.025,current:20,turns:30});
+const fileInput=doc.querySelector('input[type="file"]');
+Object.defineProperty(fileInput,"files",{value:[{name:"curve.json",text:async()=>JSON.stringify(imported)}]});
+fileInput.dispatchEvent(new win.Event("change",{bubbles:true}));
+await until(()=>doc.querySelector(".context-strip")?.textContent.includes("3D Fourier curves"),"import and render spatial design");
+assert.ok(doc.querySelector(".margins-card").textContent.includes("Active bottlenecks"));
 assert.deepEqual(errors, []);
 console.log(
   "Production UI passed: assembly, field and section views, export, material editing, constraints, validation, Wasm optimization and candidate inspection.",

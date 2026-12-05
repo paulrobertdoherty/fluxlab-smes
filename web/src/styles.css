@@ -2312,3 +2312,9 @@ footer i {
   align-items: center;
   gap: 0.35rem;
 }
+
+.preset-buttons { display:flex; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem; }
+.discovery-details { margin:1rem 0; }
+.discovery-details h3 { margin:0.8rem 0 0.4rem; }
+.discovery-details .row { text-transform:capitalize; }
+.margin-body summary { cursor:pointer; }

@@ -8,4 +8,7 @@ mod wasm;
 
 pub mod mechanics;
 
+mod cma;
 pub mod evolution;
+pub mod shapes;
+pub mod truss;

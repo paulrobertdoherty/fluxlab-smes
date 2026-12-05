@@ -103,7 +103,7 @@
     "title": "Helical centering force reduction",
     "group": "Helical regression",
     "unit": "N/N",
-    "measured": 0.14215587222465167,
+    "measured": 0.1421558722246518,
     "expected": 0.0,
     "tolerance": 0.3,
     "passed": true,
@@ -113,7 +113,7 @@
     "title": "Helical virial residual",
     "group": "Consistency",
     "unit": "%",
-    "measured": 9.285381604372356,
+    "measured": 9.285381604372333,
     "expected": 0.0,
     "tolerance": 12.0,
     "passed": true,
@@ -123,7 +123,7 @@
     "title": "Helical field energy",
     "group": "Consistency",
     "unit": "%",
-    "measured": 7.03422797635117,
+    "measured": 7.034227976351182,
     "expected": 0.0,
     "tolerance": 10.0,
     "passed": true,
@@ -138,5 +138,35 @@
     "tolerance": 0.1,
     "passed": true,
     "detail": "SP066 tape, 20 K and 1 T normal to the tape, assumed engineering thickness 0.100 mm. Wimbush et al., dataset v3."
+  },
+  {
+    "title": "Eight-coil D-contour crushing ratio",
+    "group": "Shape discovery",
+    "unit": "ratio",
+    "measured": 0.8308447183394717,
+    "expected": 0.0,
+    "tolerance": 0.99,
+    "passed": true,
+    "detail": "Ratio to circular coils at equal stored energy, 0.15 m centerline bore radius and equal poloidal aperture area. This measures the selected ground structures."
+  },
+  {
+    "title": "Truss station and attachment equilibrium",
+    "group": "Shape discovery",
+    "unit": "relative",
+    "measured": 4.3059855093591845e-12,
+    "expected": 0.0,
+    "tolerance": 1e-6,
+    "passed": true,
+    "detail": "Largest residual over all force nodes and support stations, divided by the largest applied Lorentz component."
+  },
+  {
+    "title": "Thick cylindrical band",
+    "group": "Mechanics",
+    "unit": "MPa",
+    "measured": 46.782608695652165,
+    "expected": 46.782608695652165,
+    "tolerance": 1e-9,
+    "passed": true,
+    "detail": "Inner hoop stress at a thickness-to-bore-radius ratio of 0.3."
   }
 ]

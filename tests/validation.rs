@@ -592,3 +592,294 @@ fn helical_family_and_connection_coordinates() {
         assert_eq!(pack.build, 0.017)
     }
 }
+
+#[test]
+fn genetic_envelopes_keep_independent_dimensions_and_mirror_plane() {
+    let mut s = default_search();
+    s.config = to_freeform(&s.config).unwrap();
+    s.topology.auto_size = false;
+    s.bounds = ["radius", "height", "build"]
+        .iter()
+        .map(|k| Bound {
+            key: k.to_string(),
+            min: 0.04,
+            max: 0.6,
+            steps: 4,
+        })
+        .collect();
+    for alg in ["ga", "map_elites"] {
+        s.algorithm = alg.into();
+        s.population = 128;
+        s.budget = 128;
+        let mut engine = Engine::new(s.clone()).unwrap();
+        let mut changed = [false; 3];
+        for t in engine.propose() {
+            let c = s.configure(&t).unwrap();
+            for (k, key) in ["radius", "height", "build"].iter().enumerate() {
+                let dims: Vec<_> = c
+                    .poses
+                    .iter()
+                    .map(|p| match *key {
+                        "radius" => p.radius.unwrap_or(c.radius),
+                        "height" => p.height.unwrap_or(c.height),
+                        _ => p.build.unwrap_or(c.build),
+                    })
+                    .collect();
+                assert!(dims.iter().all(|v| (0.04..=0.6).contains(v)));
+                changed[k] |= dims.windows(2).any(|v| (v[0] - v[1]).abs() > 1e-6);
+            }
+        }
+        assert_eq!(changed, [true; 3], "{alg}");
+    }
+    s.bounds = vec![fixed("radius", 0.32)];
+    s.config.count = 2;
+    s.config.poses = vec![Pose::default(); 2];
+    let t = Trial {
+        id: 0,
+        values: vec![0.32],
+        genome: None,
+    };
+    let c = s.configure(&t).unwrap();
+    assert!(geometry(&c).is_ok());
+    assert!((c.poses[0].z + c.poses[1].z).abs() < 1e-12);
+    s.config.mirror_z = true;
+    for p in &mut s.config.poses {
+        p.z = 0.06;
+    }
+    let ps = geometry(&s.configure(&t).unwrap()).unwrap();
+    assert_eq!(ps.len(), 4);
+    assert!((ps.iter().map(|p| p.center[2]).sum::<f64>()).abs() < 1e-12);
+    s.config.mirror_z = false;
+    s.lock_uniform = true;
+    let c = s.configure(&t).unwrap();
+    assert!(c.poses.iter().all(|p| p.radius.is_none()));
+}
+
+#[test]
+fn thick_wall_boundary_conditions_and_sizing() {
+    use fluxlab::mechanics::lame;
+    let p = 12e6;
+    close(
+        lame(1., 1.000001, 1., p, 0., 1.).1,
+        hoop(p, 1., 0.000001),
+        1e-5,
+    );
+    for r in [1., 1.15, 1.3] {
+        let (radial, theta) = lame(1., 1.3, r, p, 0., 1.);
+        let a = p / (1.3_f64.powi(2) - 1.);
+        let b = a * 1.3_f64.powi(2) / r.powi(2);
+        assert!((radial - (a - b)).abs() < 1e-6);
+        close(theta, a + b, 1e-12);
+    }
+    for k in [0.5, 2., 8.] {
+        close(lame(0.7, 1., 0.7, 3e6, 1e6, k).0, -3e6, 1e-12);
+        close(lame(0.7, 1., 1., 3e6, 1e6, k).0, -1e6, 1e-12);
+    }
+    let mut c = default_config();
+    c.current = 90.;
+    let v = size_structure(&c, |_, _| false).unwrap();
+    assert_eq!(size_structure(&c, |_, _| false).unwrap(), v);
+    let r = verified_evaluation(&v).unwrap();
+    assert!(r.feasible, "{:?}", r.violations);
+    assert!(r.mass_kg < verified_evaluation(&c).unwrap().mass_kg);
+    let mut thinner = v.clone();
+    let former = thinner.poses[1].former.unwrap();
+    thinner.poses[1].former = Some((0.8 * former).max(0.0002));
+    assert!(former <= 0.000201 || !evaluate(&thinner, 7, false).unwrap().feasible);
+}
+
+#[test]
+fn bonded_rebco_strain_and_decoupled_bearing() {
+    use fluxlab::mechanics::{BandFormer, BodyLoad, StructuralModel};
+    let mut c = default_config();
+    c.family = "single".into();
+    c.count = 1;
+    c.sc = database()
+        .superconductors
+        .iter()
+        .find(|m| m.id == "rebco")
+        .unwrap()
+        .clone();
+    c.reinforcement = database()
+        .structures
+        .iter()
+        .find(|m| m.id == "carbon")
+        .unwrap()
+        .clone();
+    close(c.sc.strain_limit, 0.004, 1e-12);
+    let p = geometry(&c).unwrap();
+    let stiffness =
+        c.sc.young * c.fill * c.build + c.reinforcement.young * c.band + c.support.young * c.former;
+    let outward = 0.0041 * std::f64::consts::TAU * c.height * stiffness / c.concentration;
+    let body = [BodyLoad {
+        force: [outward, 0., 0.],
+        coil: 0,
+        position: [c.radius, 0., 0.],
+        radius: c.radius,
+        axial_coordinate: 0.,
+        radial_unit: [1., 0., 0.],
+        radial_n: outward,
+        axial_n: 0.,
+        volume_m3: p[0].volume(),
+    }];
+    let solve = |c: &Config| {
+        let mut l = vec![Loads {
+            outward_n: outward,
+            ..Default::default()
+        }];
+        let m = BandFormer.solve(c, &p, &body, &mut l).unwrap();
+        (m, l.remove(0))
+    };
+    let (m, b) = solve(&c);
+    assert!(m.violations.iter().any(|x| x.contains("strain")));
+    close(b.strain, 0.0041, 1e-8);
+    c.coupling = Coupling::Decoupled;
+    let (_, d) = solve(&c);
+    assert!(d.strain < c.sc.strain_limit && d.fiber_stress_pa > b.fiber_stress_pa);
+}
+
+fn spatial(family: &str, count: usize) -> Config {
+    let mut c = default_config();
+    c.family = family.into();
+    c.count = count;
+    c.radius = 0.4;
+    c.major_radius = 1.;
+    c.build = 0.03;
+    c.height = 0.025;
+    c.current = 20.;
+    c.turns = 30;
+    c.coupling = Coupling::Decoupled;
+    c
+}
+#[test]
+fn fourier_loop_and_toroid_match_circular_windings() {
+    for (family, legacy, n) in [("curve_3d", "single", 1), ("contour_toroid", "toroidal", 4)] {
+        let c = spatial(family, n);
+        let mut reference = c.clone();
+        reference.family = legacy.into();
+        reference.radius -= c.build / 2.;
+        let r = verified_evaluation(&c).unwrap();
+        let old = evaluate(&reference, 5, false).unwrap();
+        assert!(r.feasible, "{:?}", r.violations);
+        close(r.energy_j, old.energy_j, 0.055);
+        close(r.matrix[0][0], old.matrix[0][0], 0.055);
+        assert!(positive_matrix(&r.matrix) && r.diagnostics.equilibrium_residual < 1e-6);
+        let moment: f64 = r
+            .structures
+            .iter()
+            .filter(|s| s.kind != "winding beam")
+            .map(|s| s.stress_pa * std::f64::consts::PI * s.outer.powi(2) * s.height)
+            .sum();
+        close(moment, r.virial_j, 1e-8);
+        close(moment, r.energy_j, 0.12);
+        assert_eq!(r.model, "truss_membrane_lp");
+        assert!(r.field_residual.unwrap() < 0.1);
+        assert!(r
+            .diagnostics
+            .active_constraints
+            .windows(2)
+            .all(|s| s[0].headroom <= s[1].headroom));
+    }
+}
+
+#[test]
+fn fourier_d_contour_crushing_at_equal_bore_and_energy() {
+    let base = verified_evaluation(&fluxlab::reference::contour_fixture(false)).unwrap();
+    let mut d = fluxlab::reference::contour_fixture(true);
+    let energy = evaluate(&d, base.level, false).unwrap().energy_j;
+    d.current *= (base.energy_j / energy).sqrt();
+    let shaped = verified_evaluation(&d).unwrap();
+    assert!(
+        base.feasible && shaped.feasible,
+        "{:?} {:?}",
+        base.violations,
+        shaped.violations
+    );
+    close(shaped.energy_j, base.energy_j, 1e-12);
+    assert!(shaped.crushing_ratio < base.crushing_ratio);
+}
+#[test]
+fn spatial_geometry_clearance_curvature_symmetry_and_pitch() {
+    use fluxlab::shapes::*;
+    let mut c = spatial("curve_3d", 1);
+    let mut shape = SpaceCurve::circle(c.radius);
+    shape.center = [0.8, 0., 0.3];
+    c.curves = vec![shape.clone()];
+    c.mirror_z = true;
+    c.rotational_symmetry = 2;
+    c.connection = "parallel".into();
+    let packs = geometry(&c).unwrap();
+    assert_eq!(packs.len(), 4);
+    close(packs[0].current, c.current / 4., 1e-12);
+    c.curves[0].center[2] = 0.;
+    assert!(geometry(&c).is_err());
+    c.rotational_symmetry = 1;
+    c.mirror_z = false;
+    c.min_bend_radius = 0.45;
+    assert!(geometry(&c).is_err());
+    c.min_bend_radius = 0.;
+    c.curves[0].v.swap(0, 1);
+    assert!(geometry(&c).is_err());
+    c.curves = vec![shape];
+    c.keep_out.push(KeepOut {
+        center: [1.2, 0., 0.3],
+        radius: 0.02,
+    });
+    assert!(geometry(&c).is_err());
+    let mut c = spatial("contour_toroid", 2);
+    c.pitch_number = 2;
+    c.contour = Some(Contour {
+        continuous: true,
+        alpha: [0.12, 0., 0.],
+        ..Contour::circle(0.4)
+    });
+    let packs = geometry(&c).unwrap();
+    let p = &packs[0];
+    assert!(norm(sub(p.point(0.), p.point(std::f64::consts::TAU))) < 1e-12);
+    assert!(p.path_length() > std::f64::consts::TAU);
+}
+
+#[test]
+fn replay_implicit_fourier_coordinates_and_verify_a_nonplanar_winding() {
+    let mut s = default_search();
+    s.config = spatial("curve_3d", 1);
+    s.bounds.clear();
+    s.algorithm = "cmaes".into();
+    let mut engine = Engine::new(s.clone()).unwrap();
+    let trial = engine.propose().remove(0);
+    let mut c = s.configure(&trial).unwrap();
+    assert_eq!(engine.search.configure(&trial).unwrap(), c);
+    c.curves[0].u[1][2] = 0.025;
+    let r = verified_evaluation(&c).unwrap();
+    assert!(r.feasible, "{:?}", r.violations);
+    assert!(r.diagnostics.equilibrium_residual < 1e-6);
+    close(r.virial_j, r.energy_j, 0.12);
+}
+
+#[test]
+fn cma_and_tournament_replay_and_large_budgets() {
+    for algorithm in ["cmaes", "tournament"] {
+        let mut s = default_search();
+        s.algorithm = algorithm.into();
+        s.budget = 12;
+        s.population = 4;
+        if algorithm == "tournament" {
+            s.families = vec!["freeform".into(), "curve_3d".into()];
+            s.config = spatial("curve_3d", 1);
+            s.bounds.clear();
+        }
+        let r = run_search(&s, |_| {}, || false).unwrap();
+        let rr = run_search(&s, |_| {}, || false).unwrap();
+        assert_eq!(
+            serde_json::to_value(&r).unwrap(),
+            serde_json::to_value(&rr).unwrap()
+        );
+        assert_eq!(r.evaluated, 12);
+        assert!(!r.candidates.is_empty());
+        if algorithm == "tournament" {
+            assert_eq!(r.family_champions.len(), 2);
+        }
+        s.budget = 100_000;
+        assert_eq!(Engine::new(s).unwrap().total, 100_000);
+    }
+}

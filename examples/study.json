@@ -1,14 +1,22 @@
 {
+  "top_k": 8,
+  "lock_uniform": false,
+  "families": [],
   "topology": {
     "min_coils": 1,
     "max_coils": 16,
     "radial_limit": 20.0,
     "axial_limit": 20.0,
-    "auto_size": false
+    "auto_size": true
   },
   "goal": "wh_kg",
   "population": 0,
   "config": {
+    "coupling": "bonded",
+    "rotational_symmetry": 1,
+    "clearance": 0.0,
+    "min_bend_radius": 0.0,
+    "strand_thickness": 0.0001,
     "mirror_z": false,
     "mirror_reverse": false,
     "pitch_number": 6,

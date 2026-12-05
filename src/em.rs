@@ -98,6 +98,8 @@ pub struct Cell {
     pub dz: f64,
 }
 pub struct Segment {
+    pub node: usize,
+    pub loop_size: usize,
     pub coil: usize,
     pub mid: V3,
     pub dl: V3,
@@ -112,28 +114,81 @@ pub struct Mesh {
     pub cells: Vec<Cell>,
     pub coaxial: bool,
 }
+fn transport_frames(path: &[V3]) -> Vec<(V3, V3)> {
+    let unit = |v| scale(v, 1. / norm(v));
+    let n = path.len();
+    let t: Vec<_> = (0..n)
+        .map(|i| unit(sub(path[(i + 1) % n], path[(i + n - 1) % n])))
+        .collect();
+    let transport = |v: V3, a: V3, b: V3| {
+        let k = cross(a, b);
+        add(
+            v,
+            add(
+                cross(k, v),
+                scale(cross(k, cross(k, v)), 1. / (1. + dot(a, b))),
+            ),
+        )
+    };
+    let mut u = vec![basis(t[0]).0];
+    for i in 1..n {
+        u.push(transport(u[i - 1], t[i - 1], t[i]));
+    }
+    let last = transport(u[n - 1], t[n - 1], t[0]);
+    let twist = dot(t[0], cross(last, u[0])).atan2(dot(last, u[0]));
+    (0..n)
+        .map(|i| {
+            let (s, c) = (twist * i as f64 / n as f64).sin_cos();
+            let a = add(scale(u[i], c), scale(cross(t[i], u[i]), s));
+            (a, cross(t[i], a))
+        })
+        .collect()
+}
 impl Mesh {
     pub fn new(packs: &[Pack], level: usize) -> Self {
         let mut cells = Vec::new();
         let mut segments = vec![];
         for (owner, p) in packs.iter().enumerate() {
-            if let Some([_, pitch, _]) = p.helix {
-                let n = (12 + level * 6) * pitch as usize;
-                for i in 0..n {
-                    let a = p.point(TAU * i as f64 / n as f64);
-                    let b = p.point(TAU * (i + 1) as f64 / n as f64);
-                    let dl = sub(b, a);
-                    let length = norm(dl);
-                    segments.push(Segment {
-                        coil: owner,
-                        mid: scale(add(a, b), 0.5),
-                        dl,
-                        direction: scale(dl, 1. / length),
-                        length,
-                        core: 0.2235 * (p.build + p.height),
-                        turns: p.turns as f64,
-                        amp: p.current * p.turns as f64,
-                    });
+            if !p.path.is_empty() || p.helix.is_some() {
+                let n = if p.path.is_empty() {
+                    (12 + level * 6) * p.helix.unwrap()[1] as usize
+                } else {
+                    (16 + level * 4) * (p.path.len() / 128)
+                };
+                let path: Vec<_> = (0..n).map(|i| p.point(TAU * i as f64 / n as f64)).collect();
+                let rows = if p.path.is_empty() { 1 } else { 2 };
+                let frames = if rows == 1 {
+                    vec![([0.; 3], [0.; 3]); n]
+                } else {
+                    transport_frames(&path)
+                };
+                for row in 0..rows {
+                    for col in 0..rows {
+                        let offset = |i: usize| {
+                            let x = p.build * ((row as f64 + 0.5) / rows as f64 - 0.5);
+                            let y = p.height * ((col as f64 + 0.5) / rows as f64 - 0.5);
+                            add(path[i], add(scale(frames[i].0, x), scale(frames[i].1, y)))
+                        };
+                        let turns = p.turns as f64 / (rows * rows) as f64;
+                        for i in 0..n {
+                            let a = offset(i);
+                            let b = offset((i + 1) % n);
+                            let dl = sub(b, a);
+                            let length = norm(dl);
+                            segments.push(Segment {
+                                node: i,
+                                loop_size: n,
+                                coil: owner,
+                                mid: scale(add(a, b), 0.5),
+                                dl,
+                                direction: scale(dl, 1. / length),
+                                length,
+                                core: 0.2235 * (p.build + p.height) / rows as f64,
+                                turns,
+                                amp: p.current * turns,
+                            });
+                        }
+                    }
                 }
                 continue;
             }
@@ -182,6 +237,9 @@ impl Mesh {
         (br, bz)
     }
     pub fn field_at(&self, p: V3) -> V3 {
+        self.field_with_core(p, None)
+    }
+    pub(crate) fn field_with_core(&self, p: V3, receiver: Option<f64>) -> V3 {
         if !self.segments.is_empty() {
             let mut b = [0.; 3];
             for seg in &self.segments {
@@ -190,7 +248,8 @@ impl Mesh {
                 let u = seg.direction;
                 let z = dot(u, d);
                 let perp = sub(d, scale(u, z));
-                let h2 = dot(perp, perp) + seg.core.powi(2);
+                let h2 = dot(perp, perp)
+                    + receiver.map_or(seg.core.powi(2), |v| (v * v + seg.core.powi(2)) / 2.);
                 let a = z + len / 2.;
                 let e = z - len / 2.;
                 let w = (a / (a * a + h2).sqrt() - e / (e * e + h2).sqrt()) / h2;
@@ -231,6 +290,18 @@ impl Mesh {
         let n = packs.len();
         let mut l = vec![vec![0.; n]; n];
         if !self.segments.is_empty() {
+            if !packs[0].path.is_empty() {
+                for (i, a) in self.segments.iter().enumerate() {
+                    for (j, b) in self.segments[..=i].iter().enumerate() {
+                        let m = 1e-7 * a.turns * b.turns * segment_neumann(a, b);
+                        l[a.coil][b.coil] += m;
+                        if i != j {
+                            l[b.coil][a.coil] += m;
+                        }
+                    }
+                }
+                return l;
+            }
             for a in &self.segments {
                 for b in &self.segments {
                     let d = sub(a.mid, b.mid);
@@ -296,6 +367,59 @@ impl Mesh {
     }
 }
 
+/// Double line integral for straight segments with the GMD-softened kernel.
+/// In their span the difference vectors sweep a parallelogram. Integrate
+/// 1/R over it using its four edge potentials and oriented solid angle.
+fn segment_neumann(a: &Segment, b: &Segment) -> f64 {
+    let u = a.direction;
+    let v = b.direction;
+    let cos = dot(u, v);
+    if cos.abs() < 1e-15 {
+        return 0.;
+    }
+    let d = sub(a.mid, b.mid);
+    let core2 = (a.core * a.core + b.core * b.core) / 2.;
+    let cross_uv = cross(u, v);
+    let sin = norm(cross_uv);
+    if sin < 1e-7 {
+        let z = dot(d, u);
+        let h = (dot(sub(d, scale(u, z)), sub(d, scale(u, z))) + core2).sqrt();
+        let prim = |x: f64| x * (x / h).asinh() - x.hypot(h);
+        let p = (a.length + b.length) / 2.;
+        let q = (a.length - b.length) / 2.;
+        return cos * (prim(z + p) + prim(z - p) - prim(z + q) - prim(z - q));
+    }
+    let axis = scale(cross_uv, 1. / sin);
+    let plane = dot(d, axis);
+    let h = (plane * plane + core2).sqrt();
+    let projected = add(d, scale(axis, h - plane));
+    let x = scale(a.dl, 0.5);
+    let y = scale(b.dl, 0.5);
+    let corners = [
+        sub(sub(projected, x), y),
+        sub(add(projected, x), y),
+        add(add(projected, x), y),
+        add(sub(projected, x), y),
+    ];
+    let mut integral = 0.;
+    for j in 0..4 {
+        let p = corners[j];
+        let q = corners[(j + 1) % 4];
+        let edge = sub(q, p);
+        let len = norm(edge);
+        let normal = scale(cross(edge, axis), 1. / len);
+        integral += dot(p, normal) * 2. * (len / (norm(p) + norm(q))).atanh();
+    }
+    for j in 1..3 {
+        let (p, q, r) = (corners[0], corners[j], corners[j + 1]);
+        let denom = norm(p) * norm(q) * norm(r)
+            + dot(p, q) * norm(r)
+            + dot(q, r) * norm(p)
+            + dot(r, p) * norm(q);
+        integral -= 2. * h * dot(p, cross(q, r)).atan2(denom);
+    }
+    cos * integral / sin
+}
 /// Integrate source A around the receiving loop. With conservative geometric
 /// separation the periodic trapezoidal rule converges rapidly.
 fn skew_mutual(a: &Cell, b: &Cell, core: f64) -> f64 {
@@ -338,13 +462,13 @@ pub fn positive_matrix(l: &[Vec<f64>]) -> bool {
     true
 }
 
-const GX: [f64; 4] = [
+pub(crate) const GX: [f64; 4] = [
     -0.8611363115940526,
     -0.3399810435848563,
     0.3399810435848563,
     0.8611363115940526,
 ];
-const GW: [f64; 4] = [
+pub(crate) const GW: [f64; 4] = [
     0.3478548451374538,
     0.6521451548625461,
     0.6521451548625461,
@@ -420,6 +544,10 @@ fn radical_inverse(mut i: usize, base: usize) -> f64 {
 /// density is an equal mixture of coil-local product Cauchy distributions.
 /// Every sample is divided by the full mixture density, including overlap.
 fn general_field_energy(mesh: &Mesh, packs: &[Pack]) -> f64 {
+    if !packs[0].path.is_empty() {
+        return tube_field_energy(mesh, packs);
+    }
+
     let frames: Vec<_> = packs
         .iter()
         .map(|p| {
@@ -457,4 +585,55 @@ fn general_field_energy(mesh: &Mesh, packs: &[Pack]) -> f64 {
         }
     }
     total / (per_coil * frames.len()) as f64
+}
+
+// Whole-space importance quadrature centered along the actual windings.
+// Three transverse Cauchy scales resolve both the core and the remote field.
+fn tube_field_energy(mesh: &Mesh, packs: &[Pack]) -> f64 {
+    let mut frames = vec![];
+    for p in packs {
+        let n = 16 * p.path.len() / 128;
+        for j in 0..n {
+            let a = p.point(TAU * j as f64 / n as f64);
+            let b = p.point(TAU * (j + 1) as f64 / n as f64);
+            let d = sub(b, a);
+            let len = norm(d);
+            let t = scale(d, 1. / len);
+            let (u, v) = basis(t);
+            let w = p.build.hypot(p.height) * 0.4;
+            for r in [w, (w * len).sqrt(), len * 2.] {
+                frames.push((scale(add(a, b), 0.5), [t, u, v], [len * 0.5, r, r]));
+            }
+        }
+    }
+    let mut sum = 0.;
+    let per = 144;
+    for (j, (o, axis, s)) in frames.iter().enumerate() {
+        for i in 0..per {
+            let id = 1 + i + j * per;
+            let mut x = *o;
+            for k in 0..3 {
+                x = add(
+                    x,
+                    scale(
+                        axis[k],
+                        s[k] * (PI * (radical_inverse(id, [2, 3, 5][k]) - 0.5)).tan(),
+                    ),
+                );
+            }
+            let pdf = frames
+                .iter()
+                .map(|(o, b, s)| {
+                    let d = sub(x, *o);
+                    (0..3)
+                        .map(|k| s[k] / (PI * (s[k] * s[k] + dot(d, b[k]).powi(2))))
+                        .product::<f64>()
+                })
+                .sum::<f64>()
+                / frames.len() as f64;
+            let field = mesh.field_at(x);
+            sum += dot(field, field) / (2. * MU0 * pdf);
+        }
+    }
+    sum / (per * frames.len()) as f64
 }

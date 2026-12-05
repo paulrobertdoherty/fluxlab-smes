@@ -46,7 +46,7 @@ export function Controls({
     [message, notify] = useState("");
   async function openFree() {
     try {
-      if (["helical", "toroidal"].includes(c.family))
+      if (["helical","toroidal","curve_3d","contour_toroid"].includes(c.family))
         change({
           ...c,
           family: "freeform",
@@ -63,6 +63,8 @@ export function Controls({
   }
   const put = (k: keyof Config, v: unknown) => change({ ...c, [k]: v });
   const presets: Record<string, Partial<Config>> = {
+    curve_3d:{count:1,radius:0.4,build:0.03,height:0.025,turns:30,current:20,curves:[]},
+    contour_toroid:{count:4,radius:0.4,build:0.03,height:0.025,turns:30,current:20,major_radius:1.6,contour:undefined},
     helical: {
       count: 6,
       major_radius: 0.9,
@@ -118,6 +120,7 @@ export function Controls({
                       ...c,
                       ...presets[v],
                       family: v,
+                      rotational_symmetry:1,
                       mirror_z: false,
                       mirror_reverse: false,
                       poses: [],
@@ -126,7 +129,7 @@ export function Controls({
                     })
               }
             />
-            {!["toroidal", "helical"].includes(c.family) && (
+            {!["helical","toroidal","curve_3d","contour_toroid"].includes(c.family) && (
               <button className="text-btn" onClick={openFree}>
                 {c.family === "freeform"
                   ? "Edit freeform coils"
@@ -362,6 +365,10 @@ export function Advanced({
         <h3 className="form-heading">Winding and structure</h3>
         <div className="form-grid three">
           <Select
+            label="Mechanical coupling" value={draft.coupling??"bonded"}
+            options={{bonded:"Bonded winding",decoupled:"Strain-decoupled winding"}} onChange={v=>put("coupling",v)}
+          />
+          <Select
             label="Connection"
             value={draft.connection}
             options={connectionNames}
@@ -564,6 +571,75 @@ export function SearchSettings({
       "build",
     ])
       keys["pose." + i + "." + k] = "Coil " + (i + 1) + " · " + k;
+  const harmonics: Record<string, number> = {};
+  if (s.config.contour) {
+    for (const field of ["a", "b", "c", "d", "alpha"] as const) {
+      s.config.contour[field].forEach((value, i) => {
+        const key = `contour.${field}.${i}`;
+        keys[key] = `Contour ${field} · harmonic ${i + 1}`;
+        harmonics[key] = value;
+      });
+    }
+  }
+  s.config.curves?.forEach((curve, i) => {
+    for (const field of ["u", "v"] as const) {
+      curve[field].forEach((coefficient, j) => {
+        coefficient.forEach((value, k) => {
+          const key = `curves.${i}.${field}.${j}.${k}`;
+          keys[key] = `Curve ${i + 1} · ${field}${j + 1} ${"xyz"[k]}`;
+          harmonics[key] = value;
+        });
+      });
+    }
+  });
+  const presetLabels = {
+    freeform: "REBCO + carbon fiber freeform",
+    contour: "Fourier D-toroid discovery",
+    pitch: "Variable-pitch helical FBC",
+    curve: "3D curve discovery",
+  };
+  function preset(name: string) {
+    const family = name === "freeform" ? "freeform" : name === "curve" ? "curve_3d" : "contour_toroid";
+    const config: Config = {
+      ...s.config,
+      family,
+      major_radius: 1.2, radius: 0.4, build: 0.03, height: 0.025,
+      count: family === "curve_3d" ? 1 : name === "pitch" ? 2 : 4,
+      turns: 40, current: 40, band: 0.008, former: 0.008, plate_thickness: 0.012,
+      pitch_number: 2, mirror_z: false, rotational_symmetry: 1,
+      connection: "series", coupling: "bonded", poses: [], curves: [], contour: undefined,
+      sc: db.superconductors.find((m) => m.id === "rebco") ?? s.config.sc,
+      reinforcement: db.structures.find((m) => m.id === "carbon") ?? s.config.reinforcement,
+    };
+    let shapeBound = { key: "radius", min: 0.2, max: 0.8, steps: 5 };
+    if (family === "freeform") {
+      config.poses = Array.from({ length: config.count }, (_, i) => ({
+        ...emptyPose(),
+        z: (i - 1.5) * 0.08,
+      }));
+    } else if (family === "curve_3d") {
+      config.curves = [{
+        center: [0, 0, 0],
+        u: [[0.4, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]],
+        v: [[0, 0.4, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]],
+      }];
+      shapeBound = { key: "curves.0.u.1.2", min: -0.12, max: 0.12, steps: 5 };
+    } else {
+      config.contour = {
+        a: [0.4, name === "pitch" ? 0 : 0.03, 0, 0], b: [0, 0, 0, 0],
+        c: [0.4, 0, 0, 0], d: [0, 0, 0, 0],
+        alpha: [0, 0, 0], continuous: name === "pitch",
+      };
+      shapeBound = { key: name === "pitch" ? "contour.alpha.0" : "contour.a.1", min: -0.15, max: 0.15, steps: 5 };
+    }
+    set({
+      ...s, config, auto_size: true, families: [], lock_uniform: false,
+      algorithm: family === "freeform" ? "map_elites" : "cmaes",
+      topology: { ...s.topology, auto_size: true },
+      bounds: [shapeBound, { key: "current", min: 20, max: 320, steps: 5 }],
+      budget: Math.min(cap, 512),
+    });
+  }
   const available = Object.fromEntries(
     Object.entries(keys).filter(([k]) => !s.bounds.some((b) => b.key === k)),
   );
@@ -580,7 +656,7 @@ export function SearchSettings({
       ? (s.config.poses[Number(index)]?.[property as keyof Pose] ??
         s.config[property as keyof Config] ??
         0)
-      : s.config[k as keyof Config];
+      : (harmonics[k] ?? s.config[k as keyof Config]);
     const defaultVal =
       typeof raw === "number"
         ? raw
@@ -591,6 +667,11 @@ export function SearchSettings({
       k.includes("grade") || ["connection", "family"].includes(k);
     let min = defaultVal * 0.75,
       max = defaultVal * 1.25;
+    if (k in harmonics) {
+      const delta = k.startsWith("contour.alpha") ? 0.1 : s.config.radius / 8;
+      min = Math.max(-20, defaultVal - delta);
+      max = Math.min(20, defaultVal + delta);
+    }
     if (min > max) [min, max] = [max, min];
     if (
       defaultVal === 0 &&
@@ -608,7 +689,7 @@ export function SearchSettings({
           : k.includes("grade")
             ? db.structures.length - 1
             : k === "family"
-              ? 7
+              ? 9
               : 3;
     }
     if (
@@ -668,7 +749,7 @@ export function SearchSettings({
           }
           const t = s.topology;
           if (
-            ["ga", "nsga2", "map_elites"].includes(s.algorithm) &&
+            ["ga", "nsga2", "map_elites", "cmaes", "tournament"].includes(s.algorithm) &&
             (t.min_coils > t.max_coils ||
               s.bounds.some(
                 (b) =>
@@ -685,11 +766,20 @@ export function SearchSettings({
           close();
         }}
       >
+        <div className="preset-buttons" aria-label="Discovery presets">
+          {Object.entries(presetLabels).map(([id, title]) => (
+            <button key={id} type="button" className="btn secondary" onClick={() => preset(id)}>
+              {title}
+            </button>
+          ))}
+        </div>
         <div className="form-grid three">
           <Select
             label="Search method"
             value={s.algorithm}
             options={{
+              cmaes: "CMA-ES",
+              tournament: "Cross-family tournament",
               ga: "Genetic algorithm",
               nsga2: "NSGA-II",
               map_elites: "MAP-Elites",
@@ -742,7 +832,7 @@ export function SearchSettings({
             onChange={(v) => set({ ...s, population: v })}
           />
         </div>
-        {["ga", "nsga2", "map_elites"].includes(s.algorithm) && (
+        {["ga", "nsga2", "map_elites", "cmaes", "tournament"].includes(s.algorithm) && (
           <>
             <h3 className="form-heading ruled">Architecture limits</h3>
             <div className="form-grid three">
@@ -769,15 +859,24 @@ export function SearchSettings({
             <label>
               <input
                 type="checkbox"
-                checked={s.topology.auto_size}
+                checked={s.auto_size ?? s.topology.auto_size}
                 onChange={(e) =>
                   set({
                     ...s,
+                    auto_size: e.target.checked,
                     topology: { ...s.topology, auto_size: e.target.checked },
                   })
                 }
               />{" "}
-              Auto-size freeform reinforcement and formers
+              Auto-size structural dimensions
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={s.lock_uniform ?? false}
+                onChange={(e) => set({ ...s, lock_uniform: e.target.checked })}
+              />{" "}
+              Lock bounded coil dimensions to shared values
             </label>
           </>
         )}

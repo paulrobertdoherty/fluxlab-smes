@@ -4,49 +4,35 @@
       [
         3,
         1,
-        6,
-        0.007292686824427197,
-        0.7458089808934634
-      ],
-      [
-        3,
-        2,
-        13,
-        0.01079478680198489,
-        0.7228286931695084
+        23,
+        0.00890008109631101,
+        0.769241191754641
       ],
       [
         4,
         1,
-        1,
-        0.002709920136160298,
-        1.0624720015277376
-      ],
-      [
-        4,
-        2,
-        9,
-        0.0035387556695310844,
-        1.0375169929283585
+        10,
+        0.003435458571976086,
+        1.3017886351976418
       ],
       [
         5,
         1,
         4,
-        0.0024687888584210443,
-        1.6666958973532437
+        0.0022665793013668402,
+        1.8102938332662826
       ]
     ],
-    "feasible": 16,
+    "feasible": 15,
     "ranked": [
-      13,
-      24,
+      23,
+      31,
+      19,
+      28,
       18,
-      7,
-      16,
+      29,
       11,
-      6,
-      2
+      3
     ],
     "study": {
       "algorithm": "ga",
@@ -69,9 +55,11 @@
         "auxiliary_mass": 0.0,
         "band": 0.012,
         "build": 0.075,
+        "clearance": 0.0,
         "concentration": 1.25,
         "connection": "independent",
         "count": 3,
+        "coupling": "bonded",
         "current": 90.0,
         "family": "freeform",
         "fill": 0.72,
@@ -87,6 +75,7 @@
           "stray_mt": null
         },
         "major_radius": 1.6,
+        "min_bend_radius": 0.0,
         "mirror_reverse": false,
         "mirror_z": false,
         "pitch_number": 6,
@@ -409,6 +398,7 @@
           "transverseYoung": 196000000000.0,
           "young": 196000000000.0
         },
+        "rotational_symmetry": 1,
         "safety": 1.5,
         "sc": {
           "alpha": 0.000012,
@@ -455,6 +445,7 @@
           "transverseYoung": 85000000000.0,
           "young": 105000000000.0
         },
+        "strand_thickness": 0.0001,
         "support": {
           "alpha": 0.000016,
           "anisotropy": 0.0,
@@ -495,10 +486,13 @@
         },
         "turns": 640
       },
+      "families": [],
       "goal": "wh_kg",
+      "lock_uniform": false,
       "materials": [],
       "population": 4,
       "seed": 42,
+      "top_k": 8,
       "topology": {
         "auto_size": true,
         "axial_limit": 20.0,
@@ -513,42 +507,28 @@
       [
         3,
         1,
-        31,
-        0.008280147094064041,
-        0.7622774422392157
+        27,
+        0.008461384510040635,
+        0.8103719422910733
       ],
       [
-        3,
-        2,
-        12,
-        0.007487908992400927,
-        0.7222477431177469
-      ],
-      [
-        4,
+        5,
         1,
-        4,
-        0.004626516266265945,
-        1.069192051939261
-      ],
-      [
-        4,
-        2,
-        16,
-        0.005818371495630885,
-        1.1144499334503528
+        13,
+        0.002301527929791417,
+        1.8193985233982128
       ]
     ],
-    "feasible": 23,
+    "feasible": 18,
     "ranked": [
+      27,
+      20,
       31,
-      30,
-      15,
-      12,
+      28,
+      24,
+      29,
       14,
-      2,
-      16,
-      0
+      21
     ],
     "study": {
       "algorithm": "map_elites",
@@ -571,9 +551,11 @@
         "auxiliary_mass": 0.0,
         "band": 0.012,
         "build": 0.075,
+        "clearance": 0.0,
         "concentration": 1.25,
         "connection": "independent",
         "count": 3,
+        "coupling": "bonded",
         "current": 90.0,
         "family": "freeform",
         "fill": 0.72,
@@ -589,6 +571,7 @@
           "stray_mt": null
         },
         "major_radius": 1.6,
+        "min_bend_radius": 0.0,
         "mirror_reverse": false,
         "mirror_z": false,
         "pitch_number": 6,
@@ -911,6 +894,7 @@
           "transverseYoung": 196000000000.0,
           "young": 196000000000.0
         },
+        "rotational_symmetry": 1,
         "safety": 1.5,
         "sc": {
           "alpha": 0.000012,
@@ -957,6 +941,7 @@
           "transverseYoung": 85000000000.0,
           "young": 105000000000.0
         },
+        "strand_thickness": 0.0001,
         "support": {
           "alpha": 0.000016,
           "anisotropy": 0.0,
@@ -997,10 +982,13 @@
         },
         "turns": 640
       },
+      "families": [],
       "goal": "wh_kg",
+      "lock_uniform": false,
       "materials": [],
       "population": 4,
       "seed": 42,
+      "top_k": 8,
       "topology": {
         "auto_size": true,
         "axial_limit": 20.0,
@@ -1015,42 +1003,35 @@
       [
         3,
         1,
-        12,
-        0.00953874844103754,
-        0.7109021527416949
+        3,
+        0.0067393958572885704,
+        0.7778882349758707
       ],
       [
         3,
         2,
-        17,
-        0.010110323782178396,
-        0.7479941278914451
+        24,
+        0.011442553068953998,
+        0.7246339989879964
       ],
       [
         4,
         1,
-        18,
-        0.0034091022961487416,
-        1.1024815262778327
-      ],
-      [
-        5,
-        1,
-        4,
-        0.0014713096282350515,
-        1.6666958973532433
+        10,
+        0.002887652593055282,
+        1.334521648453308
       ]
     ],
-    "feasible": 18,
+    "feasible": 17,
     "ranked": [
-      17,
-      13,
-      12,
-      5,
-      14,
-      7,
-      6,
-      8
+      24,
+      31,
+      19,
+      28,
+      23,
+      29,
+      27,
+      12
     ],
     "study": {
       "algorithm": "nsga2",
@@ -1073,9 +1054,11 @@
         "auxiliary_mass": 0.0,
         "band": 0.012,
         "build": 0.075,
+        "clearance": 0.0,
         "concentration": 1.25,
         "connection": "independent",
         "count": 3,
+        "coupling": "bonded",
         "current": 90.0,
         "family": "freeform",
         "fill": 0.72,
@@ -1091,6 +1074,7 @@
           "stray_mt": null
         },
         "major_radius": 1.6,
+        "min_bend_radius": 0.0,
         "mirror_reverse": false,
         "mirror_z": false,
         "pitch_number": 6,
@@ -1413,6 +1397,7 @@
           "transverseYoung": 196000000000.0,
           "young": 196000000000.0
         },
+        "rotational_symmetry": 1,
         "safety": 1.5,
         "sc": {
           "alpha": 0.000012,
@@ -1459,6 +1444,7 @@
           "transverseYoung": 85000000000.0,
           "young": 105000000000.0
         },
+        "strand_thickness": 0.0001,
         "support": {
           "alpha": 0.000016,
           "anisotropy": 0.0,
@@ -1499,10 +1485,13 @@
         },
         "turns": 640
       },
+      "families": [],
       "goal": "wh_kg",
+      "lock_uniform": false,
       "materials": [],
       "population": 4,
       "seed": 42,
+      "top_k": 8,
       "topology": {
         "auto_size": true,
         "axial_limit": 20.0,

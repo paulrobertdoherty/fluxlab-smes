@@ -131,6 +131,7 @@ version = "0.2.0"
 dependencies = [
  "async-stream",
  "axum",
+ "libc",
  "rayon",
  "serde",
  "serde_json",

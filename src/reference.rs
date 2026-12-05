@@ -26,6 +26,31 @@ pub fn helical_fixture(pitch: u32) -> crate::model::Config {
     hel
 }
 
+/// Equal radial bore and poloidal aperture area for the circular and D-shaped
+/// eight-module fixtures. Current can be rescaled by sqrt(W_target/W).
+pub fn contour_fixture(shaped: bool) -> crate::model::Config {
+    use crate::{model::*, shapes::Contour};
+    let mut c = default_config();
+    c.family = "contour_toroid".into();
+    c.count = 8;
+    c.radius = 0.4;
+    c.major_radius = 0.55;
+    c.turns = 30;
+    c.current = 20.;
+    c.build = 0.05;
+    c.height = 0.02;
+    c.coupling = Coupling::Decoupled;
+    let a = if shaped { 0.06 } else { 0. };
+    let z = if shaped { 0.07 } else { 0. };
+    c.major_radius -= a;
+    c.contour = Some(Contour {
+        a: [0.4, a, 0., 0.],
+        c: [(0.16 - 2. * a * z) / 0.4, z, 0., 0.],
+        ..Default::default()
+    });
+    c
+}
+
 #[derive(serde::Serialize, Clone, Debug)]
 pub struct Benchmark {
     pub title: &'static str,
@@ -138,5 +163,21 @@ pub fn benchmarks() -> Vec<Benchmark> {
         .find(|m| m.id == "rebco")
         .unwrap();
     put("REBCO perpendicular critical current","Published comparison","A/mm²",critical_j(sc,1.,0.,0.)/1e6,2885.47,0.1,"SP066 tape, 20 K and 1 T normal to the tape, assumed engineering thickness 0.100 mm. Wimbush et al., dataset v3.");
+    let circle = verified_evaluation(&contour_fixture(false)).unwrap();
+    let mut contour = contour_fixture(true);
+    let energy = evaluate(&contour, circle.level, false).unwrap().energy_j;
+    contour.current *= (circle.energy_j / energy).sqrt();
+    let shaped = verified_evaluation(&contour).unwrap();
+    put("Eight-coil D-contour crushing ratio","Shape discovery","ratio",shaped.crushing_ratio/circle.crushing_ratio,0.,0.99,"Ratio to circular coils at equal stored energy, 0.15 m centerline bore radius and equal poloidal aperture area. This measures the selected ground structures.");
+    put("Truss station and attachment equilibrium","Shape discovery","relative",shaped.diagnostics.equilibrium_residual,0.,1e-6,"Largest residual over all force nodes and support stations, divided by the largest applied Lorentz component.");
+    put(
+        "Thick cylindrical band",
+        "Mechanics",
+        "MPa",
+        crate::mechanics::lame(1., 1.3, 1., 12e6, 0., 1.).1 / 1e6,
+        12. * (1. + 1.3_f64.powi(2)) / (1.3_f64.powi(2) - 1.),
+        1e-9,
+        "Inner hoop stress at a thickness-to-bore-radius ratio of 0.3.",
+    );
     rows
 }

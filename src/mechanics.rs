@@ -4,6 +4,10 @@ use serde::{Deserialize, Serialize};
 use std::f64::consts::{PI, TAU};
 #[derive(Clone, Serialize, Deserialize, Debug, Default)]
 pub struct Loads {
+    #[serde(default)]
+    pub fiber_stress_pa: f64,
+    #[serde(default)]
+    pub equilibrium_residual: f64,
     pub outward_n: f64,
     pub inward_n: f64,
     pub axial_n: f64,
@@ -193,6 +197,9 @@ pub fn mass_budget(c: &Config, packs: &[Pack]) -> Mass {
     for p in packs {
         m.conductor += p.volume() * c.fill * c.sc.density;
         m.winding_matrix += p.volume() * (1. - c.fill) * 1500.;
+        if !p.path.is_empty() {
+            continue;
+        }
         if let Some([r, _, _]) = p.helix {
             let area = 4. * PI * PI * r * p.radius / packs.len() as f64;
             m.reinforcement += area * p.band * p.reinforcement.density;
@@ -242,6 +249,9 @@ pub struct MechanicalResponse {
     pub violations: Vec<String>,
 }
 pub trait StructuralModel: Sync {
+    fn name(&self) -> &'static str {
+        "custom"
+    }
     fn solve(
         &self,
         c: &Config,
@@ -251,8 +261,27 @@ pub trait StructuralModel: Sync {
     ) -> Result<MechanicalResponse, String>;
 }
 
+/// Radial and hoop stress at r for a pressure-loaded, cylindrically orthotropic
+/// tube under plane stress. The basis is normalized at each wall to avoid overflow.
+pub fn lame(ri: f64, ro: f64, r: f64, pi: f64, po: f64, k: f64) -> (f64, f64) {
+    let ratio = ri / ro;
+    let den = -(2. * k * ratio.ln()).exp_m1();
+    let a = (pi * ratio.powf(k + 1.) - po) / den * (r / ro).powf(k - 1.);
+    let b = (po * ratio.powf(k - 1.) - pi) / den * (ri / r).powf(k + 1.);
+    (a + b, k * (a - b))
+}
+fn hoop_peak(ri: f64, ro: f64, pi: f64, po: f64, mat: &Material) -> f64 {
+    let k = (mat.young / mat.transverse_young).sqrt();
+    [ri, ro]
+        .into_iter()
+        .map(|r| lame(ri, ro, r, pi, po, k).1.abs())
+        .fold(0., f64::max)
+}
 pub struct BandFormer;
 impl StructuralModel for BandFormer {
+    fn name(&self) -> &'static str {
+        "band_former"
+    }
     fn solve(
         &self,
         c: &Config,
@@ -309,7 +338,12 @@ impl StructuralModel for BandFormer {
                 let l = &mut loads[i];
                 let sector = TAU * r / count;
                 let pressure = center_load / (sector * span);
-                let sigma = c.concentration * pressure * r / c.former;
+                let sigma = c.concentration
+                    * if c.former / r > 0.15 {
+                        hoop_peak(r - c.former, r, 0., pressure, mat)
+                    } else {
+                        pressure * r / c.former
+                    };
                 let attachment =
                     (axial + tangential + norm(l.torque_nm) / p.radius) * c.concentration;
                 let panel_bend = 6. * attachment * span / (sector * c.plate_thickness.powi(2));
@@ -370,9 +404,12 @@ impl StructuralModel for BandFormer {
                     let sp = &p.support;
                     let membrane_strain = membrane / rf.young.min(rf.transverse_young);
                     let crushing_strain = crushing / sp.young.min(sp.transverse_young);
-                    l.strain = membrane_strain
-                        .max(crushing_strain)
-                        .max(c.concentration * pressure_in / c.sc.transverse_young);
+                    l.strain = if c.coupling == Coupling::Decoupled {
+                        c.strand_thickness / (2. * p.radius)
+                    } else {
+                        membrane_strain.max(crushing_strain)
+                    }
+                    .max(c.concentration * pressure_in / c.sc.transverse_young);
                     let shell_critical = 0.25
                         * sp.young.min(sp.transverse_young)
                         * (p.former / principal_radius).powi(3)
@@ -380,6 +417,7 @@ impl StructuralModel for BandFormer {
                     l.buckling_utilization = l
                         .buckling_utilization
                         .max(c.safety * c.concentration * pressure_in / shell_critical);
+                    l.fiber_stress_pa = membrane;
                     l.tensile_pa = l.tensile_pa.max(membrane);
                     l.compressive_pa = l.compressive_pa.max(crushing);
                     l.compression_utilization = l
@@ -515,8 +553,29 @@ impl StructuralModel for BandFormer {
             let scf = c.concentration;
             let p_in = l.inward_n / (TAU * p.radius * p.height) + preload * p.band / p.radius;
             let p_out = l.outward_n / (TAU * p.outer() * p.height);
-            let hoop_t = scf * (hoop(p_out, p.outer(), p.band) + preload);
-            let hoop_c = scf * hoop(p_in, p.radius, p.former);
+            let bonded = c.coupling == Coupling::Bonded;
+            let winding_stiffness = c.sc.young * p.build * c.fill;
+            let stiffness = rf.young * p.band + winding_stiffness + sp.young * p.former;
+            let initial = -preload * p.band / (winding_stiffness + sp.young * p.former);
+            let extension = scf * (l.outward_n - l.inward_n) / (TAU * p.height * stiffness);
+            let band_pressure = if bonded {
+                p_out * rf.young * p.band / stiffness
+            } else {
+                p_out
+            };
+            let hoop_t =
+                scf * (if p.band / p.outer() > 0.15 {
+                    hoop_peak(p.outer(), p.outer() + p.band, band_pressure, 0., rf)
+                } else {
+                    hoop(band_pressure, p.outer(), p.band)
+                }) + preload;
+            let hoop_c = scf
+                * if p.former / p.radius > 0.15 {
+                    hoop_peak(p.radius - p.former, p.radius, 0., p_in, sp)
+                } else {
+                    hoop(p_in, p.radius, p.former)
+                };
+            l.fiber_stress_pa = hoop_t;
             let tie_area = PI * (p.radius.powi(2) - (p.radius - p.former).powi(2));
             let axial_sigma = scf * l.axial_compression_n / tie_area;
             let axial_tensile = scf * l.axial_tension_n / tie_area;
@@ -548,14 +607,24 @@ impl StructuralModel for BandFormer {
             let tube_strain = (hoop_c / sp.young + axial_sigma / sp.transverse_young)
                 .max(axial_tensile / sp.transverse_young);
             let sf = c.safety;
-            let stiffness = c.sc.young * p.build * c.fill + rf.young * p.band + sp.young * p.former;
-            let initial = -preload * p.band / (c.sc.young * p.build * c.fill + sp.young * p.former);
-            let extension = scf * (l.outward_n - l.inward_n) / (TAU * p.height * stiffness);
-            let conductor_strain = (initial + extension)
-                .abs()
-                .max(initial.abs())
-                .max(bearing / c.sc.transverse_young)
-                .max(axial_tensile / sp.transverse_young);
+            let local = (bearing / scf + p_out + p_in) * scf / c.sc.transverse_young;
+            let conductor_strain = if bonded {
+                (initial + extension)
+                    .abs()
+                    .max(initial.abs())
+                    .max((hoop_t - preload) / rf.young + initial)
+            } else {
+                c.strand_thickness / (2. * p.radius)
+            }
+            .max(local)
+            .max(axial_tensile / sp.transverse_young);
+            if bonded {
+                l.utilization = l
+                    .utilization
+                    .max(sf * c.sc.young * (initial + extension).max(0.) / c.sc.tensile)
+                    .max(sf * sp.young * extension.max(0.) / sp.tensile)
+                    .max(sf * c.sc.young * initial.abs() / c.sc.compressive);
+            }
             l.buckling_utilization = l
                 .buckling_utilization
                 .max(sf * scf * p_in / p_buckle)
@@ -598,12 +667,6 @@ impl StructuralModel for BandFormer {
                 || conductor_strain > c.sc.strain_limit
             {
                 note(&mut failures, "Material strain limit exceeded")
-            }
-            if p.band / p.outer() > 0.15 || p.former / p.radius > 0.15 {
-                note(
-                    &mut failures,
-                    "Shell thickness exceeds membrane-model domain",
-                )
             }
             l.tensile_pa = l.tensile_pa.max(hoop_t.max(axial_tensile));
             l.compressive_pa = l.compressive_pa.max((hoop_c + axial_sigma).max(bearing));

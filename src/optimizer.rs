@@ -14,6 +14,14 @@ fn steps() -> u32 {
 }
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct Search {
+    #[serde(default = "default_top_k")]
+    pub top_k: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_size: Option<bool>,
+    #[serde(default)]
+    pub lock_uniform: bool,
+    #[serde(default)]
+    pub families: Vec<String>,
     #[serde(default)]
     pub topology: Topology,
     #[serde(default = "default_goal")]
@@ -27,6 +35,9 @@ pub struct Search {
     pub algorithm: String,
     #[serde(default)]
     pub materials: Vec<Material>,
+}
+fn default_top_k() -> usize {
+    8
 }
 fn default_goal() -> String {
     "wh_kg".into()
@@ -47,12 +58,16 @@ impl Default for Topology {
             max_coils: 16,
             radial_limit: 20.,
             axial_limit: 20.,
-            auto_size: false,
+            auto_size: true,
         }
     }
 }
 pub fn default_search() -> Search {
     Search {
+        top_k: default_top_k(),
+        auto_size: None,
+        lock_uniform: false,
+        families: vec![],
         config: default_config(),
         topology: Topology::default(),
         goal: default_goal(),
@@ -123,6 +138,8 @@ pub struct Progress {
 }
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct Report {
+    #[serde(default)]
+    pub family_champions: BTreeMap<String, Candidate>,
     pub model_version: String,
     pub archive: Vec<Niche>,
     pub evaluated: usize,
@@ -158,6 +175,8 @@ fn choices(key: &str) -> Option<&'static [&'static str]> {
             "toroidal",
             "freeform",
             "helical",
+            "contour_toroid",
+            "curve_3d",
         ]),
         "connection" => Some(&["series", "opposing", "parallel", "independent"]),
         _ => None,
@@ -195,7 +214,59 @@ fn integer(k: &str) -> bool {
     ) || k.ends_with(".turns")
         || k.ends_with(".reverse")
 }
+fn shape_path(k: &str) -> Option<Vec<&str>> {
+    let path: Vec<_> = k.split('.').collect();
+    let index = |v: &str, n| {
+        v.parse::<usize>()
+            .ok()
+            .is_some_and(|i| i < n && i.to_string() == v)
+    };
+    match path.as_slice() {
+        ["contour", f, i]
+            if (["a", "b", "c", "d"].contains(f) && index(i, 4))
+                || (*f == "alpha" && index(i, 3)) =>
+        {
+            Some(path)
+        }
+        ["curves", i, "center", j] if index(i, 8) && index(j, 3) => Some(path),
+        ["curves", i, f, m, j]
+            if index(i, 8) && ["u", "v"].contains(f) && index(m, 4) && index(j, 3) =>
+        {
+            Some(path)
+        }
+        _ => None,
+    }
+}
+fn shape_value<'a>(
+    mut v: &'a mut serde_json::Value,
+    path: &[&str],
+) -> Option<&'a mut serde_json::Value> {
+    for p in path {
+        v = if let Ok(i) = p.parse::<usize>() {
+            v.get_mut(i)?
+        } else {
+            v.get_mut(*p)?
+        };
+    }
+    Some(v)
+}
+fn materialize_shape(c: &mut Config) {
+    if c.family == "curve_3d" && c.curves.is_empty() && c.count <= 8 {
+        c.curves = (0..c.count)
+            .map(|i| {
+                crate::shapes::SpaceCurve::circle(
+                    c.poses.get(i).and_then(|p| p.radius).unwrap_or(c.radius),
+                )
+            })
+            .collect();
+    } else if c.family == "contour_toroid" && c.contour.is_none() {
+        c.contour = Some(crate::shapes::Contour::circle(c.radius));
+    }
+}
 fn valid_bound(k: &str) -> Option<(f64, f64)> {
+    if shape_path(k).is_some() {
+        return Some((-20., 20.));
+    }
     if let Some(opts) = choices(k) {
         return Some((0., (opts.len() - 1) as f64));
     }
@@ -238,6 +309,13 @@ fn valid_bound(k: &str) -> Option<(f64, f64)> {
 }
 fn current_value(s: &Search, k: &str) -> f64 {
     let c = &s.config;
+    if let Some(path) = shape_path(k) {
+        let mut base = c.clone();
+        materialize_shape(&mut base);
+        return shape_value(&mut serde_json::json!(base), &path)
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.);
+    }
     if let Some(opts) = choices(k) {
         return opts
             .iter()
@@ -284,8 +362,94 @@ fn current_value(s: &Search, k: &str) -> f64 {
     }
 }
 impl Search {
+    /// Materialize the actual continuous coordinates so saved studies and
+    /// worker-local scoring use the same CMA covariance dimension.
+    pub fn prepare(&mut self) -> Result<(), String> {
+        if self.algorithm != "cmaes" {
+            return Ok(());
+        }
+        self.validate()?;
+        let c = &mut self.config;
+        materialize_shape(c);
+        if self.bounds.is_empty() {
+            let mut add = |key: String, x: f64, d: f64| {
+                let (lo, hi) = valid_bound(&key).unwrap();
+                self.bounds.push(Bound {
+                    key,
+                    min: (x - d).clamp(lo, hi),
+                    max: (x + d).clamp(lo, hi),
+                    steps: 5,
+                });
+            };
+            match c.family.as_str() {
+                "curve_3d" => {
+                    for (i, curve) in c.curves.iter().enumerate() {
+                        for (key, coeff) in [("u", &curve.u), ("v", &curve.v)] {
+                            for (k, v) in coeff.iter().enumerate() {
+                                for (j, &x) in v.iter().enumerate() {
+                                    add(
+                                        format!("curves.{i}.{key}.{k}.{j}"),
+                                        x,
+                                        0.2 * c.radius / (k + 1) as f64,
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+                "contour_toroid" => {
+                    let f = c.contour.as_ref().unwrap();
+                    for (name, coeff) in [("a", &f.a), ("b", &f.b), ("c", &f.c), ("d", &f.d)] {
+                        for (k, &x) in coeff.iter().enumerate() {
+                            add(
+                                format!("contour.{name}.{k}"),
+                                x,
+                                0.25 * c.radius / (k + 1) as f64,
+                            );
+                        }
+                    }
+                    if f.continuous {
+                        for (k, &x) in f.alpha.iter().enumerate() {
+                            add(format!("contour.alpha.{k}"), x, 0.2);
+                        }
+                    }
+                }
+                _ => {
+                    for (key, x) in [
+                        ("radius", c.radius),
+                        ("height", c.height),
+                        ("build", c.build),
+                        ("current", c.current),
+                    ] {
+                        add(key.into(), x, 0.3 * x);
+                    }
+                }
+            }
+        }
+        if c.family == "freeform" && !self.lock_uniform {
+            let global = self.bounds.clone();
+            for b in global
+                .iter()
+                .filter(|b| matches!(b.key.as_str(), "radius" | "height" | "build" | "turns"))
+            {
+                for i in 0..c.count {
+                    let key = format!("pose.{i}.{}", b.key);
+                    if !self.bounds.iter().any(|v| v.key == key) {
+                        self.bounds.push(Bound { key, ..b.clone() });
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+    pub fn auto_size(&self) -> bool {
+        self.auto_size.unwrap_or(self.topology.auto_size)
+    }
     fn evolutionary(&self) -> bool {
-        matches!(self.algorithm.as_str(), "ga" | "nsga2" | "map_elites")
+        matches!(
+            self.algorithm.as_str(),
+            "ga" | "nsga2" | "map_elites" | "cmaes" | "tournament"
+        )
     }
     pub fn validate(&self) -> Result<(), String> {
         let geom = geometry(&self.config);
@@ -294,6 +458,21 @@ impl Search {
             {
                 return Err(e);
             }
+        }
+        if self.families.len() > 5
+            || self
+                .families
+                .iter()
+                .any(|f| !DISCOVERY_FAMILIES.contains(&f.as_str()))
+            || !self.families.is_empty()
+                && !matches!(
+                    self.algorithm.as_str(),
+                    "map_elites" | "nsga2" | "tournament"
+                )
+            || (self.algorithm == "tournament" || !self.families.is_empty())
+                && self.bounds.iter().any(|b| b.key == "family")
+        {
+            return Err("Invalid tournament family selection".into());
         }
         let top = &self.topology;
         if !(1..=16).contains(&top.min_coils)
@@ -305,16 +484,26 @@ impl Search {
         {
             return Err("Invalid search envelope, population or goal".into());
         }
-        if self.budget == 0
+        if !(1..=128).contains(&self.top_k)
+            || self.budget == 0
             || self.budget
                 > if cfg!(target_arch = "wasm32") {
                     2048
                 } else {
-                    10000
+                    1_000_000
                 }
-            || self.bounds.len() > 32
+            || self.bounds.len() > if self.algorithm == "cmaes" { 256 } else { 32 }
             || self.materials.len() > 32
-            || !["de", "grid", "ga", "map_elites", "nsga2"].contains(&self.algorithm.as_str())
+            || ![
+                "de",
+                "grid",
+                "ga",
+                "map_elites",
+                "nsga2",
+                "cmaes",
+                "tournament",
+            ]
+            .contains(&self.algorithm.as_str())
         {
             return Err("Invalid optimizer budget, method or variable count".into());
         }
@@ -349,6 +538,13 @@ impl Search {
     }
     pub fn configure(&self, t: &Trial) -> Result<Config, String> {
         if t.values.len() != self.bounds.len() {
+            if self.algorithm == "cmaes" {
+                let mut prepared = self.clone();
+                prepared.prepare()?;
+                if prepared.bounds.len() == t.values.len() {
+                    return prepared.configure(t);
+                }
+            }
             return Err("Mismatched trial dimensions".into());
         }
         let mut base = t.genome.as_ref().unwrap_or(&self.config).clone();
@@ -368,8 +564,16 @@ impl Search {
                 } else {
                     base.poses.clear();
                     base.mirror_z = false;
+                    base.family = family.into();
                 }
             }
+        }
+        if self
+            .bounds
+            .iter()
+            .any(|b| b.key.starts_with("contour.") || b.key.starts_with("curves."))
+        {
+            materialize_shape(&mut base);
         }
         let mut v = serde_json::to_value(&base).map_err(|e| e.to_string())?;
         let mut temperature = None;
@@ -399,6 +603,15 @@ impl Search {
                 temperature = Some(x)
             } else if k == "outer_radius" {
                 outer = Some(x)
+            } else if let Some(path) = shape_path(k) {
+                if (self.algorithm == "tournament" || !self.families.is_empty())
+                    && (path[0] == "contour" && base.family != "contour_toroid"
+                        || path[0] == "curves" && base.family != "curve_3d")
+                {
+                    continue;
+                }
+                *shape_value(&mut v, &path)
+                    .ok_or("Missing Fourier coordinate in configuration")? = number;
             } else if k.starts_with("pose.") {
                 let path: Vec<_> = k.split('.').collect();
                 let i = path[1].parse::<usize>().map_err(|_| "Invalid pose index")?;
@@ -430,7 +643,7 @@ impl Search {
             return Err("Single solenoid requires one coil".into());
         }
         if self.evolutionary() {
-            crate::evolution::repair(self, &mut c)?
+            crate::evolution::repair(self, &mut c, t.id != 0)?
         }
         Ok(c)
     }
@@ -473,7 +686,12 @@ pub fn score(s: &Search, t: Trial) -> Scored {
             let z = packs
                 .iter()
                 .map(|p| {
-                    if p.helix.is_some() || c.family == "toroidal" {
+                    if !p.path.is_empty() {
+                        p.path
+                            .iter()
+                            .map(|x| x[2].abs() + p.build.hypot(p.height) / 2.)
+                            .fold(0., f64::max)
+                    } else if p.helix.is_some() || c.family == "toroidal" {
                         fine.height / 2.
                     } else {
                         p.center[2].abs() + p.height / 2.
@@ -541,7 +759,43 @@ impl Random {
     }
 }
 
+const DISCOVERY_FAMILIES: [&str; 5] = [
+    "freeform",
+    "toroidal",
+    "helical",
+    "contour_toroid",
+    "curve_3d",
+];
+fn family_seed(base: &Config, family: &str) -> Config {
+    if base.family == family {
+        return base.clone();
+    }
+    let mut c = base.clone();
+    c.family = family.into();
+    c.poses.clear();
+    c.mirror_z = false;
+    c.rotational_symmetry = 1;
+    match family {
+        "freeform" => {
+            let mut axial = base.clone();
+            axial.family = "coaxial".into();
+            axial.poses.clear();
+            if let Ok(f) = to_freeform(&axial) {
+                return f;
+            }
+        }
+        "contour_toroid" => c.contour = Some(crate::shapes::Contour::circle(c.radius)),
+        "curve_3d" => {
+            c.count = 1;
+            c.curves = vec![crate::shapes::SpaceCurve::circle(c.radius)]
+        }
+        _ => {}
+    }
+    c
+}
 pub struct Engine {
+    champions: BTreeMap<String, Scored>,
+    cma: Option<crate::cma::Cma>,
     pub search: Search,
     rng: Random,
     pop: Vec<Scored>,
@@ -558,7 +812,8 @@ pub struct Engine {
     rejections: BTreeMap<String, usize>,
 }
 impl Engine {
-    pub fn new(s: Search) -> Result<Self, String> {
+    pub fn new(mut s: Search) -> Result<Self, String> {
+        s.prepare()?;
         s.validate()?;
         let size = if s.population > 0 {
             s.population
@@ -576,7 +831,20 @@ impl Engine {
         } else {
             s.budget
         };
+        let cma = (s.algorithm == "cmaes").then(|| {
+            crate::cma::Cma::new(
+                s.bounds
+                    .iter()
+                    .map(|b| {
+                        ((current_value(&s, &b.key) - b.min) / (b.max - b.min).max(1e-30))
+                            .clamp(0., 1.)
+                    })
+                    .collect(),
+            )
+        });
         Ok(Self {
+            champions: BTreeMap::new(),
+            cma,
             rng: Random(s.seed as u64),
             search: s,
             pop: vec![],
@@ -606,6 +874,37 @@ impl Engine {
         let mut out = vec![];
         for j in 0..self.size.min(self.total - self.done) {
             let id = self.done + j;
+            if let Some(cma) = &self.cma {
+                let sample = if id == 0 {
+                    vec![]
+                } else {
+                    cma.sample(&mut self.rng)
+                };
+                let values = self
+                    .search
+                    .bounds
+                    .iter()
+                    .enumerate()
+                    .map(|(k, b)| {
+                        let x = if id == 0 {
+                            current_value(&self.search, &b.key).clamp(b.min, b.max)
+                        } else {
+                            b.min + (b.max - b.min) * sample[k]
+                        };
+                        if integer(&b.key) {
+                            x.round()
+                        } else {
+                            x
+                        }
+                    })
+                    .collect();
+                out.push(Trial {
+                    id,
+                    values,
+                    genome: None,
+                });
+                continue;
+            }
             let dims = self.search.bounds.len();
             let mut dice = id;
             let grid = self.search.algorithm == "grid";
@@ -680,6 +979,26 @@ impl Engine {
                 } else {
                     self.pop[self.rng.index(self.pop.len())].config.as_ref()
                 };
+                let family_base;
+                let base =
+                    if self.search.algorithm == "tournament" || !self.search.families.is_empty() {
+                        let fs = &self.search.families;
+                        let family = if fs.is_empty() {
+                            DISCOVERY_FAMILIES[id % 5]
+                        } else {
+                            &fs[id % fs.len()]
+                        };
+                        if base.family == family {
+                            base
+                        } else if let Some(parent) = self.champions.get(family) {
+                            parent.config.as_ref().unwrap()
+                        } else {
+                            family_base = family_seed(&self.search.config, family);
+                            &family_base
+                        }
+                    } else {
+                        base
+                    };
                 genome = Some(crate::evolution::offspring(
                     &self.search,
                     base,
@@ -704,7 +1023,10 @@ impl Engine {
         {
             return Err("Out-of-order generation".into());
         }
-        let selected = if self.search.algorithm == "nsga2" {
+        if let Some(cma) = &mut self.cma {
+            cma.update(&self.search.bounds, &batch);
+        }
+        let selected = if matches!(self.search.algorithm.as_str(), "nsga2" | "tournament") {
             Some(crate::evolution::select(
                 self.pop.iter().chain(batch.iter()).cloned().collect(),
                 self.size,
@@ -719,6 +1041,14 @@ impl Engine {
                 let r = p.result.as_ref().unwrap();
                 self.feasible += 1;
                 self.best = Some(self.best.unwrap_or(0.).max(r.wh_kg));
+                let family = &p.config.as_ref().unwrap().family;
+                if self
+                    .champions
+                    .get(family)
+                    .is_none_or(|old| old.fitness < p.fitness)
+                {
+                    self.champions.insert(family.clone(), p.clone());
+                }
                 let key = niche(r);
                 if self
                     .niches
@@ -755,7 +1085,7 @@ impl Engine {
                             .total_cmp(&a.fitness)
                             .then(a.trial.id.cmp(&b.trial.id))
                     });
-                    self.all.truncate(8);
+                    self.all.truncate(self.search.top_k);
                 }
             } else {
                 *self
@@ -796,7 +1126,7 @@ impl Engine {
         let frontier = self.frontier.clone();
         for s in sorted {
             let r = s.result.as_ref().unwrap();
-            if candidates.len() < 8
+            if candidates.len() < self.search.top_k
                 && !candidates
                     .iter()
                     .any(|c: &Candidate| Some(&c.config) == s.config.as_ref())
@@ -824,6 +1154,21 @@ impl Engine {
             })
             .collect();
         Report {
+            family_champions: self
+                .champions
+                .iter()
+                .map(|(k, p)| {
+                    (
+                        k.clone(),
+                        Candidate {
+                            id: p.trial.id,
+                            config: p.config.clone().unwrap(),
+                            result: p.result.clone().unwrap(),
+                            values: p.trial.values.clone(),
+                        },
+                    )
+                })
+                .collect(),
             model_version: env!("CARGO_PKG_VERSION").into(),
             archive,
             evaluated: self.done,
@@ -846,8 +1191,40 @@ pub fn run_search(
     use rayon::prelude::*;
     let mut e = Engine::new(s.clone())?;
     while e.done < e.total && !cancel() {
-        let batch = e.propose().into_par_iter().map(|t| score(s, t)).collect();
+        let batch = e
+            .propose()
+            .into_par_iter()
+            .map(|t| score(&e.search, t))
+            .collect();
         progress(e.accept(batch)?)
     }
     Ok(e.report(e.done < e.total))
+}
+
+/// Resolve a raw config, exported study, CLI archive, or saved UI report.
+pub fn import_design(v: serde_json::Value, budget_cap: usize) -> Result<serde_json::Value, String> {
+    let run = v.get("run").unwrap_or(&v);
+    let search = if v.get("bounds").is_some() {
+        Some(&v)
+    } else {
+        run.get("search")
+    };
+    let mut study: Option<Search> = search
+        .cloned()
+        .map(serde_json::from_value)
+        .transpose()
+        .map_err(|e| e.to_string())?;
+    if let Some(s) = &mut study {
+        s.budget = s.budget.min(budget_cap);
+        s.validate()?;
+    }
+    let config = v
+        .pointer("/current/configuration")
+        .or_else(|| run.pointer("/candidates/0/config"))
+        .or(v.get("config"))
+        .or_else(|| search.and_then(|s| s.get("config")))
+        .unwrap_or(&v);
+    let c: Config = serde_json::from_value(config.clone()).map_err(|e| e.to_string())?;
+    geometry(&c)?;
+    Ok(serde_json::json!({"config":c,"study":study}))
 }

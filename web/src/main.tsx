@@ -26,7 +26,7 @@ import { createRoot } from "react-dom/client";
 import dbSource from "../../data/materials.json";
 import { Advanced, Controls, SearchSettings } from "./Controls";
 import Documentation from "./Documentation";
-import { calculate, download, optimize, ready } from "./engine";
+import { calculate, download, importDesign, optimize, ready } from "./engine";
 import Library from "./Library";
 import {
   Comparison,
@@ -158,12 +158,15 @@ function App({ initial }: { initial: Study }) {
     last = useRef(JSON.stringify(initial.report.search.config)),
     currentConfig = useRef(c);
   currentConfig.current = c;
+  const fileInput=useRef<HTMLInputElement>(null);
+  const [hosted,setHosted]=useState(false);
   const r = calculated.r;
   const search: Search = { ...settings, config: c };
   const running = progress !== null;
   useEffect(() => {
     ready
       .then((is) => {
+        setHosted(is);
         setEngine(is ? "Rust · Axum / Rayon" : "Rust · WebAssembly");
         setReady("online");
       })
@@ -234,6 +237,25 @@ function App({ initial }: { initial: Study }) {
     setConfig(v.config);
     setLabel("Candidate C–" + String(v.id + 1).padStart(3, "0"));
     setToast("Candidate loaded into the workspace");
+  }
+  async function importJson(source:File | "workspace") {
+    try {
+      const data=source==="workspace"
+        ? await fetch("/api/workspace").then(r=>{if(!r.ok)throw Error("No exported MCP design in this workspace");return r.json();})
+        : JSON.parse(await source.text());
+      const {config,study}=await importDesign(data);
+      if(study) {
+        setSettings(study);
+        if(study.materials?.length) {
+          const merged=(current:Material[],incoming:Material[])=>Array.from(new Map([...current,...incoming].map(m=>[m.id,m])).values());
+          const next={...db,superconductors:merged(db.superconductors,study.materials.filter(m=>Number(m.tc)>0)),
+            structures:merged(db.structures,study.materials.filter(m=>!m.tc))};
+          setDb(next);persist("catalog",next);
+        }
+      }
+      setConfig(config);setLabel(source==="workspace"?"MCP workspace":source.name);setTab("Workspace");
+      setToast("Design imported");
+    } catch(e) {setToast(e instanceof Error ? e.message : String(e));}
   }
   async function run() {
     if (abort.current) return;
@@ -471,7 +493,9 @@ function App({ initial }: { initial: Study }) {
           </div>
         </div>
       </header>
-      <main>
+      <main onDragOver={e=>{if(e.dataTransfer.types.includes("Files"))e.preventDefault();}} onDrop={e=>{
+        if(e.dataTransfer.files.length){e.preventDefault();void importJson(e.dataTransfer.files[0]);}
+      }}>
         {tab === "Workspace" ? (
           <>
             <div className="page-heading">
@@ -482,6 +506,11 @@ function App({ initial }: { initial: Study }) {
                 <p>Superconducting magnetic energy storage workbench</p>
               </div>
               <div className="page-actions">
+                <input hidden type="file" accept=".json,application/json" ref={fileInput} onChange={e=>{
+                  const file=e.currentTarget.files?.[0]; e.currentTarget.value="";if(file)void importJson(file);
+                }}/>
+                <button className="btn secondary" onClick={()=>fileInput.current?.click()}><FileJson size={15}/>Import Config / Study JSON</button>
+                {hosted && <button className="btn secondary" onClick={()=>void importJson("workspace")}>Load MCP design</button>}
                 <div className="popover-anchor" ref={exportBox}>
                   <button
                     className="btn secondary"
@@ -535,7 +564,7 @@ function App({ initial }: { initial: Study }) {
                         (!!error &&
                           !(
                             c.family === "freeform" &&
-                            ["ga", "map_elites", "nsga2"].includes(
+                            ["ga", "map_elites", "nsga2", "tournament","cmaes"].includes(
                               search.algorithm,
                             ) &&
                             error.includes("intersect")
@@ -735,7 +764,7 @@ function App({ initial }: { initial: Study }) {
           search={search}
           db={db}
           change={(v) => {
-            setSettings(v);
+            setSettings(v);setConfig(v.config);
             setToast("Search settings saved");
           }}
           close={() => setEditing("")}

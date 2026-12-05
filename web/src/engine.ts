@@ -177,3 +177,8 @@ export async function evaluateConfig(c: Config) {
     ? post<Metrics>("/api/evaluate", c)
     : getEvaluator().request<Metrics>("evaluate", c);
 }
+
+export async function importDesign(data:unknown) {
+  type Imported = {config:Config; study:Search|null};
+  return (await native) ? post<Imported>("/api/import",data) : getEvaluator().request<Imported>("import",data);
+}

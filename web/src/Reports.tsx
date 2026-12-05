@@ -23,6 +23,18 @@ import {
 import { evaluateConfig } from "./engine";
 import { Explorer } from "./Explorer";
 import { Modal, Row, Segments, Status } from "./ui";
+function Bottlenecks({r,compact=false}:{r:Metrics;compact?:boolean}) {
+  const d=r.diagnostics;
+  if(!d)return null;
+  const label=(s:string)=>s.replaceAll("_"," ");
+  return <div className="discovery-details">
+    <h3>Virial loss waterfall</h3>
+    {!compact && <p>{label(r.model??"")} · {r.coupling} reinforcement</p>}
+    {d.waterfall.map(s=><Row key={s.name} label={label(s.name)}>{num(s.wh_kg,3)} Wh/kg</Row>)}
+    <h3>Active bottlenecks</h3>
+    {d.active_constraints.slice(0,compact?2:undefined).map(s=><Row key={s.name} label={label(s.name)}>{num(100*s.headroom,2)}% headroom</Row>)}
+  </div>
+}
 export function MetricDetails({
   r,
   c,
@@ -45,6 +57,7 @@ export function MetricDetails({
           {x}
         </p>
       ))}
+      <Bottlenecks r={r}/>
       <div className="detail-columns">
         <div>
           <h3>Magnetic energy</h3>
@@ -455,6 +468,7 @@ export function Margins({
           ))
         )}
       </div>
+      <details className="margin-body"><summary>Virial losses and active bottlenecks</summary><Bottlenecks r={r} compact/></details>
       <p className="margin-caption">
         Crushing ratio {num(r.crushing_ratio, 3)} · Force imbalance{" "}
         {num(r.force_balance_index, 3)}
@@ -517,6 +531,8 @@ export function Comparison({
             {
               de: "Differential evolution",
               grid: "Grid search",
+              cmaes: "CMA-ES",
+              tournament: "Cross-family tournament",
               ga: "Genetic algorithm",
               nsga2: "NSGA-II",
               map_elites: "MAP-Elites",

@@ -101,8 +101,37 @@ pub struct Limits {
     pub stray_mt: Option<f64>,
     pub probe_radius: f64,
 }
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Coupling {
+    #[default]
+    Bonded,
+    Decoupled,
+}
+fn one() -> usize {
+    1
+}
+fn strand() -> f64 {
+    0.0001
+}
 #[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
 pub struct Config {
+    #[serde(default)]
+    pub coupling: Coupling,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contour: Option<crate::shapes::Contour>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub curves: Vec<crate::shapes::SpaceCurve>,
+    #[serde(default = "one")]
+    pub rotational_symmetry: usize,
+    #[serde(default)]
+    pub clearance: f64,
+    #[serde(default)]
+    pub min_bend_radius: f64,
+    #[serde(default = "strand")]
+    pub strand_thickness: f64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keep_out: Vec<crate::shapes::KeepOut>,
     #[serde(default)]
     pub mirror_z: bool,
     #[serde(default)]
@@ -145,6 +174,14 @@ pub fn default_config() -> Config {
     let db = database();
     let select = |items: &[Material], id: &str| items.iter().find(|m| m.id == id).unwrap().clone();
     Config {
+        coupling: Default::default(),
+        contour: None,
+        curves: vec![],
+        rotational_symmetry: 1,
+        clearance: 0.,
+        min_bend_radius: 0.,
+        strand_thickness: strand(),
+        keep_out: vec![],
         mirror_z: false,
         mirror_reverse: false,
         pitch_number: pitch(),
@@ -183,6 +220,10 @@ pub fn default_config() -> Config {
 
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct Pack {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub path: Vec<V3>,
+    #[serde(default)]
+    pub bend_radius: f64,
     pub band: f64,
     pub former: f64,
     pub prestress_mpa: f64,
@@ -203,17 +244,37 @@ impl Pack {
         self.radius + self.build
     }
     pub fn coaxial(&self) -> bool {
-        self.helix.is_none()
+        self.path.is_empty()
+            && self.helix.is_none()
             && self.axis[2].abs() > 1. - 1e-12
             && self.center[0].abs() + self.center[1].abs() < 1e-12
     }
     pub fn point(&self, t: f64) -> V3 {
+        if !self.path.is_empty() {
+            let phase = t.rem_euclid(2. * PI) / (2. * PI) * self.path.len() as f64;
+            let i = phase.floor() as usize % self.path.len();
+            return add(
+                self.path[i],
+                scale(
+                    sub(self.path[(i + 1) % self.path.len()], self.path[i]),
+                    phase.fract(),
+                ),
+            );
+        }
         let [r, n, phase] = self.helix.unwrap();
         let angle = n * t + phase;
         let rho = r + self.radius * angle.cos();
         [rho * t.cos(), rho * t.sin(), self.radius * angle.sin()]
     }
     pub fn path_length(&self) -> f64 {
+        if !self.path.is_empty() {
+            return self
+                .path
+                .iter()
+                .enumerate()
+                .map(|(i, x)| norm(sub(*x, self.path[(i + 1) % self.path.len()])))
+                .sum();
+        }
         let [r, n, _] = self.helix.unwrap();
         (0..96)
             .map(|i| {
@@ -225,7 +286,7 @@ impl Pack {
             / 96.
     }
     pub fn volume(&self) -> f64 {
-        if self.helix.is_some() {
+        if !self.path.is_empty() || self.helix.is_some() {
             return self.path_length() * self.build * self.height;
         }
         PI * (self.outer().powi(2) - self.radius.powi(2)) * self.height
@@ -277,6 +338,8 @@ pub fn geometry(c: &Config) -> Result<Vec<Pack>, String> {
         "opposing",
         "toroidal",
         "helical",
+        "curve_3d",
+        "contour_toroid",
         "freeform",
     ]
     .contains(&c.family.as_str())
@@ -298,6 +361,7 @@ pub fn geometry(c: &Config) -> Result<Vec<Pack>, String> {
         || !in_range(c.fill, 0.05, 0.95)
         || !in_range(c.auxiliary_mass, 0., 1e8)
         || !in_range(c.prestress_mpa, 0., 3000.)
+        || !in_range(c.strand_thickness, 1e-6, 0.05)
         || !in_range(c.safety, 1., 10.)
         || !in_range(c.concentration, 1., 10.)
         || !in_range(c.limits.probe_radius, 0.01, 1e4)
@@ -332,6 +396,9 @@ pub fn geometry(c: &Config) -> Result<Vec<Pack>, String> {
     }
     let free = c.family == "freeform";
     let hel = c.family == "helical";
+    if free && c.mirror_z && c.poses.iter().any(|p| p.z < 0.) {
+        return Err("Mirror primaries must have nonnegative z".into());
+    }
     if free && c.poses.len() != c.count {
         return Err("Freeform requires one pose per primary coil".into());
     }
@@ -361,7 +428,7 @@ pub fn geometry(c: &Config) -> Result<Vec<Pack>, String> {
         let center = [
             p.x + if tor { c.major_radius * phi.cos() } else { 0. },
             p.y + if tor { c.major_radius * phi.sin() } else { 0. },
-            p.z + if tor || concentric || free || hel {
+            p.z + if tor || concentric || free || hel || crate::shapes::is_spatial(&c.family) {
                 0.
             } else {
                 (i as f64 - (n - 1) as f64 / 2.) * (c.height + c.gap)
@@ -390,7 +457,14 @@ pub fn geometry(c: &Config) -> Result<Vec<Pack>, String> {
                 "independent" => p.current.unwrap_or(c.current),
                 _ => c.current,
             };
+        if crate::shapes::is_spatial(&c.family)
+            && (norm(center) > 1e-12 || p.tilt != 0. || p.azimuth != 0.)
+        {
+            return Err("Specify spatial positions in the Fourier coefficients".into());
+        }
         let coil = Pack {
+            path: vec![],
+            bend_radius: 0.,
             band: p.band.unwrap_or(c.band),
             former: p.former.unwrap_or(c.former),
             prestress_mpa: p.prestress_mpa.unwrap_or(c.prestress_mpa),
@@ -443,6 +517,9 @@ pub fn geometry(c: &Config) -> Result<Vec<Pack>, String> {
             }
             out.push(twin)
         }
+    }
+    if crate::shapes::is_spatial(&c.family) {
+        return crate::shapes::expand(c, out);
     }
     if c.family == "toroidal"
         && out

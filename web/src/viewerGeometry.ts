@@ -3,7 +3,7 @@ import type { Metrics, Pack, Vec } from "./types";
 import type { Layers, Mode } from "./scene";
 import { heatColor } from "./field";
 export const axisymmetric = (p: Pack) =>
-  !p.helix &&
+  !p.path?.length && !p.helix &&
   Math.abs(p.axis[2]) > 0.999999 &&
   Math.hypot(p.center[0], p.center[1]) < 1e-9;
 export const stressRgb = (
@@ -35,6 +35,14 @@ function cylinder(ri: number, ro: number, h: number) {
     80,
   ).rotateX(Math.PI / 2);
 }
+export function trussMembers(r: Metrics, layers: Layers) {
+  if (r.model !== "truss_membrane_lp") return [];
+  return r.structures.flatMap(member => {
+    const tension = member.kind === "tension tie";
+    const visible = tension ? layers.band : layers.support;
+    return visible && member.link ? [{ ends: member.link, tension }] : [];
+  });
+}
 // Geometries use laboratory coordinates. The scene rotates them into its y-up frame.
 export function physicalSurfaces(
   r: Metrics,
@@ -44,7 +52,7 @@ export function physicalSurfaces(
 ): Surface[] {
   const out: Surface[] = [];
   r.packs.forEach((p, i) => {
-    if (p.helix) {
+    if (p.helix || p.path?.length) {
       if (layers.winding) {
         const points = r.paths[i].slice(0, -1).map(vec);
         const path = new T.CatmullRomCurve3(points, true);
@@ -60,6 +68,7 @@ export function physicalSurfaces(
           layer: "winding",
         });
       }
+      if (!p.helix) return;
       const [R] = p.helix,
         angle = (2 * Math.PI) / r.packs.length;
       for (const layer of ["band", "support"] as const)
@@ -99,8 +108,13 @@ export function physicalSurfaces(
       if (!axisymmetric(p)) shell(p.radius - p.former, p.radius, "support");
     }
   });
-  if (layers.support)
+  if (layers.support || (all && layers.band && r.model === "truss_membrane_lp"))
     for (const s of r.structures) {
+      if (r.model === "truss_membrane_lp") {
+        if (!all || !(s.kind === "tension tie" ? layers.band : layers.support)) continue;
+        const ys = s.link?.map(p => p[1]);
+        if (ys && (Math.min(...ys) > s.outer || Math.max(...ys) < -s.outer)) continue;
+      }
       if (s.link) {
         const [a, b] = s.link.map(vec),
           d = b.clone().sub(a),

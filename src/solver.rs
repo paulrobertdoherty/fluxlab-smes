@@ -4,8 +4,39 @@ use std::f64::consts::{PI, TAU};
 
 pub use crate::mechanics::{mass_budget, Loads, Mass};
 use crate::mechanics::{BandFormer, BodyLoad, StructuralModel};
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Constraint {
+    pub name: String,
+    pub utilization: f64,
+    pub headroom: f64,
+}
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Diagnostics {
+    pub theoretical_material_wh_kg: f64,
+    pub virial_efficiency_k: f64,
+    pub crushing_tax_fraction: f64,
+    #[serde(default)]
+    pub crushing_tax_basis: String,
+    pub strain_compatibility_utilization: f64,
+    pub conductor_mass_fraction: f64,
+    pub structural_mass_fraction: f64,
+    pub active_constraints: Vec<Constraint>,
+    pub equilibrium_residual: f64,
+    pub waterfall: Vec<DensityStage>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct DensityStage {
+    pub name: String,
+    pub wh_kg: f64,
+}
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct ResultSet {
+    #[serde(default)]
+    pub model: String,
+    #[serde(default)]
+    pub coupling: Coupling,
+    #[serde(default)]
+    pub diagnostics: Diagnostics,
     pub tension_virial_j: f64,
     pub compression_virial_j: f64,
     pub crushing_ratio: f64,
@@ -101,6 +132,16 @@ pub fn envelope(packs: &[Pack], c: &Config) -> (f64, f64, f64) {
     let mut hi = f64::NEG_INFINITY;
     let mut sphere: f64 = 0.;
     for p in packs {
+        if !p.path.is_empty() {
+            let w = p.build.hypot(p.height) / 2.;
+            for x in &p.path {
+                rmax = rmax.max(x[0].hypot(x[1]) + w);
+                lo = lo.min(x[2] - w);
+                hi = hi.max(x[2] + w);
+                sphere = sphere.max(norm(*x) + w);
+            }
+            continue;
+        }
         if let Some([r, _, _]) = p.helix {
             let a = p.radius + p.height.hypot(p.build) / 2. + p.band.max(p.former);
             rmax = rmax.max(r + a);
@@ -165,53 +206,52 @@ pub(crate) fn note(issues: &mut Vec<String>, s: &str) {
         issues.push(s.to_owned())
     }
 }
-pub fn evaluate(c: &Config, level: usize, integrate: bool) -> Result<ResultSet, String> {
-    evaluate_with(c, level, integrate, &BandFormer)
-}
-
-pub fn evaluate_with(
+fn load_case(
     c: &Config,
+    packs: &[Pack],
+    mesh: &Mesh,
     level: usize,
-    integrate: bool,
-    structural_model: &dyn StructuralModel,
-) -> Result<ResultSet, String> {
-    if !(1..=10).contains(&level) {
-        return Err("Mesh level must be between 1 and 10".into());
-    }
-    let packs = geometry(c)?;
-    let mesh = Mesh::new(&packs, level);
-    let matrix = mesh.matrix(&packs);
-    let mut failures = vec![];
-    if !positive_matrix(&matrix) {
-        return Err("Inductance matrix failed its positive-definiteness check".into());
-    }
-    let energy = 0.5
-        * matrix
-            .iter()
-            .enumerate()
-            .map(|(i, row)| {
-                row.iter()
-                    .enumerate()
-                    .map(|(j, m)| packs[i].current * m * packs[j].current)
-                    .sum::<f64>()
-            })
-            .sum::<f64>();
-    if !energy.is_finite() || energy <= 0. {
-        return Err("Inductive energy outside numerical domain".into());
-    }
+) -> (Vec<Loads>, Vec<Vec<(f64, f64)>>, Vec<BodyLoad>, f64) {
     let mut loads = vec![Loads::default(); packs.len()];
     let mut samples: Vec<Vec<(f64, f64)>> = vec![vec![]; packs.len()];
     let mut body_loads = Vec::with_capacity(mesh.cells.len());
     let mut major_radial_force_n = 0.;
-    for seg in &mesh.segments {
+    let mut endpoint_forces = vec![[0.; 3]; mesh.segments.len()];
+
+    for (i, seg) in mesh.segments.iter().enumerate() {
+        if packs[seg.coil].path.is_empty() {
+            break;
+        }
+        let next = if seg.node + 1 == seg.loop_size {
+            i - seg.node
+        } else {
+            i + 1
+        };
+        let n = (norm(seg.dl) / (2. * seg.core)).ceil().clamp(1., 128.) as usize;
+        for j in 0..n {
+            for (&x, &w) in crate::em::GX.iter().zip(&crate::em::GW) {
+                let t = (j as f64 + (1. + x) / 2.) / n as f64;
+                let field =
+                    mesh.field_with_core(add(seg.mid, scale(seg.dl, t - 0.5)), Some(seg.core));
+                let f = scale(cross(seg.dl, field), seg.amp * w / (2. * n as f64));
+                endpoint_forces[i] = add(endpoint_forces[i], scale(f, 1. - t));
+                endpoint_forces[next] = add(endpoint_forces[next], scale(f, t));
+            }
+        }
+    }
+    for (i, seg) in mesh.segments.iter().enumerate() {
         let p = &packs[seg.coil];
         let l = &mut loads[seg.coil];
         let b = mesh.field_at(seg.mid);
         let rho = seg.mid[0].hypot(seg.mid[1]);
-        let er = [seg.mid[0] / rho, seg.mid[1] / rho, 0.];
+        let er = [seg.mid[0] / rho.max(1e-30), seg.mid[1] / rho.max(1e-30), 0.];
         let minor = sub(seg.mid, scale(er, c.major_radius));
-        let normal = scale(minor, 1. / norm(minor));
-        let f = scale(cross(seg.dl, b), seg.amp);
+        let normal = scale(minor, 1. / norm(minor).max(1e-30));
+        let (position, f) = if p.path.is_empty() {
+            (seg.mid, scale(cross(seg.dl, b), seg.amp))
+        } else {
+            (sub(seg.mid, scale(seg.dl, 0.5)), endpoint_forces[i])
+        };
         let fa = dot(f, normal);
         let fr = dot(f, er);
         major_radial_force_n += fr;
@@ -220,9 +260,10 @@ pub fn evaluate_with(
         l.axial_n += f[2];
         l.circumferential_n += dot(f, [-er[1], er[0], 0.]);
         l.net_force_n = add(l.net_force_n, f);
-        l.torque_nm = add(l.torque_nm, cross(seg.mid, f));
+        l.torque_nm = add(l.torque_nm, cross(position, f));
         // A uniform circular bundle adds a finite surface self-field estimate.
-        let peak = norm(b) + MU0 * seg.amp.abs() / (TAU * (p.build * p.height / PI).sqrt());
+        let peak = norm(b)
+            + MU0 * (p.turns as f64 * p.current).abs() / (TAU * (p.build * p.height / PI).sqrt());
         l.peak_t = l.peak_t.max(peak);
         // Helical tape clocking is unspecified. Check the least favorable
         // field orientation, including every measured angle interpolation knot.
@@ -236,7 +277,7 @@ pub fn evaluate_with(
         }
         body_loads.push(BodyLoad {
             coil: seg.coil,
-            position: seg.mid,
+            position,
             force: f,
             radius: p.radius,
             radial_unit: normal,
@@ -302,6 +343,47 @@ pub fn evaluate_with(
             }
         }
     }
+    (loads, samples, body_loads, major_radial_force_n)
+}
+pub fn evaluate(c: &Config, level: usize, integrate: bool) -> Result<ResultSet, String> {
+    if crate::shapes::is_spatial(&c.family) {
+        evaluate_with(c, level, integrate, &crate::truss::TrussMembraneModel)
+    } else {
+        evaluate_with(c, level, integrate, &BandFormer)
+    }
+}
+
+pub fn evaluate_with(
+    c: &Config,
+    level: usize,
+    integrate: bool,
+    structural_model: &dyn StructuralModel,
+) -> Result<ResultSet, String> {
+    if !(1..=10).contains(&level) {
+        return Err("Mesh level must be between 1 and 10".into());
+    }
+    let packs = geometry(c)?;
+    let mesh = Mesh::new(&packs, level);
+    let matrix = mesh.matrix(&packs);
+    let mut failures = vec![];
+    if !positive_matrix(&matrix) {
+        return Err("Inductance matrix failed its positive-definiteness check".into());
+    }
+    let energy = 0.5
+        * matrix
+            .iter()
+            .enumerate()
+            .map(|(i, row)| {
+                row.iter()
+                    .enumerate()
+                    .map(|(j, m)| packs[i].current * m * packs[j].current)
+                    .sum::<f64>()
+            })
+            .sum::<f64>();
+    if !energy.is_finite() || energy <= 0. {
+        return Err("Inductive energy outside numerical domain".into());
+    }
+    let (mut loads, samples, body_loads, major_radial_force_n) = load_case(c, &packs, &mesh, level);
     let mechanical_result = structural_model.solve(c, &packs, &body_loads, &mut loads)?;
     let mechanical = mechanical_result.supported;
     let virial = mechanical_result.stress_integral_j;
@@ -333,7 +415,29 @@ pub fn evaluate_with(
     let mass = mechanical_result.mass;
     let total = mass.total();
     let structural = mass.reinforcement + mass.supports;
-    let (diameter, height, sphere) = envelope(&packs, c);
+    let (mut diameter, mut height, mut sphere) = envelope(&packs, c);
+    if !packs[0].path.is_empty() {
+        let mut lo = f64::INFINITY;
+        let mut hi = f64::NEG_INFINITY;
+        for p in &packs {
+            for v in &p.path {
+                let w = p.build.hypot(p.height) / 2.;
+                lo = lo.min(v[2] - w);
+                hi = hi.max(v[2] + w);
+            }
+        }
+        for m in &mechanical_result.structures {
+            if let Some(ends) = m.link {
+                for x in ends {
+                    diameter = diameter.max(2. * (x[0].hypot(x[1]) + m.outer));
+                    sphere = sphere.max(norm(x) + m.outer);
+                    lo = lo.min(x[2] - m.outer);
+                    hi = hi.max(x[2] + m.outer);
+                }
+            }
+        }
+        height = hi - lo;
+    }
     let stray = stray_field(&mesh, c.limits.probe_radius);
     if c.limits.probe_radius <= sphere {
         note(&mut failures, "Stray-field sphere must enclose the magnet")
@@ -393,6 +497,9 @@ pub fn evaluate_with(
     };
     let mut capacity = 0.;
     for p in &packs {
+        if !p.path.is_empty() {
+            continue;
+        }
         let rr = &p.reinforcement;
         let ss = &p.support;
         let vb = if p.helix.is_some() {
@@ -427,7 +534,11 @@ pub fn evaluate_with(
         };
         capacity += part.mass / mat.density * mat.compressive.min(mat.transverse_compressive)
     }
-    let index = energy * c.safety / capacity;
+    if !packs[0].path.is_empty() {
+        capacity = mass.reinforcement / r.density * r.tensile
+            + mass.supports / s.density * s.compressive.min(s.transverse_compressive);
+    }
+    let index = energy * c.safety / capacity.max(1e-30);
     let crushing_ratio = -mechanical_result.compression / energy;
     let force_balance_index = loads
         .iter()
@@ -472,6 +583,11 @@ pub fn evaluate_with(
     let paths = packs
         .iter()
         .filter_map(|p| {
+            if !p.path.is_empty() {
+                let mut path = p.path.clone();
+                path.push(path[0]);
+                return Some(path);
+            }
             p.helix.map(|v| {
                 let n = 48 * v[1] as usize;
                 (0..=n)
@@ -480,7 +596,155 @@ pub fn evaluate_with(
             })
         })
         .collect();
+    let material_wh = r.tensile / (c.safety * r.density * 3600.);
+    let member_fiber = mechanical_result
+        .structures
+        .iter()
+        .filter(|m| m.kind == "tension tie")
+        .map(|m| m.stress_pa * c.safety / c.reinforcement.tensile)
+        .fold(0., f64::max);
+    let fiber = loads
+        .iter()
+        .zip(&packs)
+        .map(|(l, p)| c.safety * l.fiber_stress_pa / p.reinforcement.tensile)
+        .fold(0., f64::max);
+    let mut active = vec![];
+    let mut constraint = |name: &str, util: f64| {
+        active.push(Constraint {
+            name: name.into(),
+            utilization: util,
+            headroom: 1. - util,
+        })
+    };
+    constraint("critical_current", 1. - margin);
+    let fiber = fiber.max(member_fiber);
+    constraint("band_tension", fiber);
+    constraint("conductor_strain", strain / c.sc.strain_limit);
+    constraint(
+        "structural_stress",
+        loads.iter().map(|l| l.utilization).fold(0., f64::max),
+    );
+    constraint(
+        "compression",
+        loads
+            .iter()
+            .map(|l| l.compression_utilization)
+            .fold(0., f64::max),
+    );
+    constraint(
+        "former_buckling",
+        loads
+            .iter()
+            .map(|l| l.buckling_utilization)
+            .fold(0., f64::max),
+    );
+    constraint("virial_residual", residual / 0.12);
+    if let Some(f) = field_residual {
+        constraint("field_energy_residual", f / 0.10);
+    }
+    for (name, v, lim) in [
+        ("mass", total, c.limits.mass),
+        ("diameter", diameter, c.limits.diameter),
+        ("height", height, c.limits.height),
+        ("stray_field", stray, c.limits.stray_mt),
+    ] {
+        if let Some(limit) = lim {
+            constraint(name, v / limit.max(1e-30));
+        }
+    }
+    if let Some(req) = c.limits.min_kwh {
+        constraint("minimum_energy", req / kwh);
+    }
+    let eq = loads
+        .iter()
+        .map(|l| l.equilibrium_residual)
+        .fold(0., f64::max);
+    if !packs[0].path.is_empty() {
+        constraint("static_equilibrium", eq / 1e-6);
+    }
+    active.sort_by(|a, b| {
+        b.utilization
+            .total_cmp(&a.utilization)
+            .then(a.name.cmp(&b.name))
+    });
+    let specific = energy / (3600. * structural.max(1e-30));
+    let truss = !packs[0].path.is_empty();
+    let compression_mass = if truss {
+        mass.supports
+    } else {
+        // Fraction of each installed load path needed by its compression or
+        // external-pressure stability screen. Cubic shell buckling gives the
+        // thickness ratio u^(1/3). This is an attribution for shared supports.
+        let fractions: Vec<_> = loads
+            .iter()
+            .map(|l| {
+                l.compression_utilization
+                    .max(l.buckling_utilization.cbrt())
+                    .clamp(0., 1.)
+            })
+            .collect();
+        let largest = fractions.iter().copied().fold(0., f64::max);
+        let parts = &mechanical_result.structures;
+        let unassigned = (mass.supports - parts.iter().map(|p| p.mass).sum::<f64>()).max(0.);
+        unassigned * largest
+            + parts
+                .iter()
+                .map(|part| {
+                    let share = part
+                        .coil
+                        .map(|i| fractions[i])
+                        .or_else(|| {
+                            if !matches!(part.kind.as_str(), "sleeve" | "bridge") {
+                                return None;
+                            }
+                            packs
+                                .iter()
+                                .enumerate()
+                                .filter(|(_, p)| (p.radius - part.outer).abs() < 1e-9)
+                                .min_by(|(_, a), (_, b)| {
+                                    (a.center[2] - part.z)
+                                        .abs()
+                                        .total_cmp(&(b.center[2] - part.z).abs())
+                                })
+                                .map(|(i, _)| fractions[i])
+                        })
+                        .unwrap_or(largest);
+                    share * part.mass
+                })
+                .sum::<f64>()
+    };
+    let diagnostics = Diagnostics {
+        crushing_tax_basis: if truss {
+            "installed_compression_members"
+        } else {
+            "support_utilization_estimate"
+        }
+        .into(),
+        theoretical_material_wh_kg: material_wh,
+        virial_efficiency_k: specific / material_wh,
+        crushing_tax_fraction: compression_mass / structural.max(1e-30),
+        strain_compatibility_utilization: fiber,
+        conductor_mass_fraction: mass.conductor / total,
+        structural_mass_fraction: structural / total,
+        active_constraints: active,
+        equilibrium_residual: eq,
+        waterfall: [
+            ("material_allowable", material_wh),
+            ("tension_with_crushing", material_wh / (1. + crushing_ratio)),
+            ("installed_structure", specific),
+            ("magnet_assembly", energy / (3600. * total)),
+        ]
+        .into_iter()
+        .map(|(name, wh_kg)| DensityStage {
+            name: name.into(),
+            wh_kg,
+        })
+        .collect(),
+    };
     Ok(ResultSet {
+        diagnostics,
+        model: structural_model.name().into(),
+        coupling: c.coupling,
         tension_virial_j: mechanical_result.tension,
         compression_virial_j: mechanical_result.compression,
         crushing_ratio,
@@ -565,7 +829,7 @@ pub fn field_map(c: &Config, n: usize) -> Result<FieldMap, String> {
     for p in &packs {
         let (u, _) = basis(p.axis);
         for f in [0.63, 0.91, 1.12] {
-            let seed = if p.helix.is_some() {
+            let seed = if !p.path.is_empty() || p.helix.is_some() {
                 add(p.point(0.), [p.build * f, 0., 0.])
             } else {
                 add(p.center, scale(u, p.radius * f))
@@ -658,4 +922,211 @@ pub(crate) fn verify_after_screen(c: &Config, coarse_energy: f64) -> Result<Resu
         return Ok(resolved);
     }
     Ok(fine)
+}
+
+/// Size the structure against one cached electromagnetic load case. Structural
+/// trials always rebuild the physical load path, mass and overlap checks.
+pub fn size_structure(c: &Config, locked: impl Fn(usize, &str) -> bool) -> Result<Config, String> {
+    let packs = geometry(c)?;
+    if !packs[0].path.is_empty() {
+        return Ok(c.clone());
+    }
+    let level = 7;
+    let mesh = Mesh::new(&packs, level);
+    let (base, _, body, _) = load_case(c, &packs, &mesh, level);
+    let mut seed = c.clone();
+    let n = if c.family == "single" { 1 } else { c.count };
+    seed.poses.resize_with(n, Pose::default);
+    let mut owners = vec![];
+    let mut j = 0;
+    for i in 0..n {
+        owners.push(j);
+        if c.family == "concentric" {
+            seed.poses[i].radius = Some(packs[j].radius)
+        }
+        j += 1 + usize::from(c.family == "freeform" && c.mirror_z && seed.poses[i].z > 1e-12);
+    }
+    let quality = |v: &Config| {
+        let ps = geometry(v).ok()?;
+        let mut loads = base.clone();
+        let response = BandFormer.solve(v, &ps, &body, &mut loads).ok()?;
+        if !response.supported {
+            return None;
+        }
+        let severity = loads
+            .iter()
+            .map(|l| {
+                l.utilization
+                    .max(l.buckling_utilization)
+                    .max(l.strain / c.sc.strain_limit)
+            })
+            .fold(0., f64::max);
+        Some((
+            response.violations.is_empty() && severity <= 0.985,
+            severity,
+            response.mass.total(),
+        ))
+    };
+    let vault = matches!(c.family.as_str(), "helical" | "toroidal") && !locked(0, "former");
+    let mut sized = seed.clone();
+    if vault {
+        sized.former = 0.0002;
+    }
+    for (i, &j) in owners.iter().enumerate() {
+        let p = &packs[j];
+        let l = &base[j];
+        let v = &mut sized.poses[i];
+        let hoop = c.concentration * l.outward_n / (TAU * p.height);
+        if !locked(i, "band") {
+            v.band = Some(
+                (hoop
+                    / (p.reinforcement.tensile / c.safety)
+                        .min(p.reinforcement.young * p.reinforcement.strain_limit))
+                .clamp(0.0002, 1.),
+            );
+        }
+        if !locked(i, "former") {
+            let pi = l.inward_n / (TAU * p.radius * p.height);
+            let buck = (4. * (1. - p.support.poisson.powi(2)) * c.safety * c.concentration * pi
+                / (0.25 * p.support.young.min(p.support.transverse_young)))
+            .cbrt();
+            v.former = Some((p.radius * buck).max(0.0002).min(0.8 * p.radius).min(1.));
+        }
+        if !locked(i, "prestress_mpa") {
+            v.prestress_mpa = Some(0.);
+        }
+    }
+    if !locked(0, "plate_thickness") {
+        sized.plate_thickness = 0.0001;
+    }
+    let better = |v: &Config, old: &Config| match (quality(v), quality(old)) {
+        (Some(a), Some(b)) => {
+            if a.0 == b.0 {
+                if a.0 {
+                    a.2 < b.2
+                } else {
+                    a.1 < b.1
+                }
+            } else {
+                a.0
+            }
+        }
+        (Some(_), None) => true,
+        _ => false,
+    };
+    let mut best = seed;
+    if better(&sized, &best) {
+        best = sized.clone();
+    }
+    // Bracket a feasible point, including configurations originally undersized.
+    for _ in 0..6 {
+        if quality(&sized).is_some_and(|q| q.0) {
+            break;
+        }
+        for (i, &j) in owners.iter().enumerate() {
+            let p = &mut sized.poses[i];
+            if !locked(i, "band") {
+                p.band = Some((p.band.unwrap_or(c.band) * 2.).max(packs[j].band).min(1.));
+            }
+            if !locked(i, "former") {
+                p.former = Some(
+                    (p.former.unwrap_or(c.former) * 2.)
+                        .max(packs[j].former)
+                        .min(packs[j].radius * 0.85)
+                        .min(1.),
+                );
+            }
+        }
+        if vault {
+            sized.former = (2. * sized.former).max(c.former).min(1.);
+        }
+        if !locked(0, "plate_thickness") {
+            sized.plate_thickness = (2. * sized.plate_thickness).max(c.plate_thickness).min(1.);
+        }
+        if better(&sized, &best) {
+            best = sized.clone();
+        }
+    }
+    // Precompression minimises peak conductor strain near half the energized extension.
+    // Actual off-state buckling often makes zero preload lighter. Try both branches.
+    let mut pre = best.clone();
+    if c.coupling == Coupling::Bonded && c.family != "helical" {
+        for (i, &j) in owners
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| !locked(*i, "prestress_mpa"))
+        {
+            let p = &packs[j];
+            let band = pre.poses[i].band.unwrap_or(p.band);
+            let inner = c.sc.young * p.build * c.fill
+                + p.support.young * pre.poses[i].former.unwrap_or(p.former);
+            let extension = c.concentration * (base[j].outward_n - base[j].inward_n).max(0.)
+                / (TAU * p.height * (inner + p.reinforcement.young * band));
+            pre.poses[i].prestress_mpa =
+                Some((0.5 * extension * inner / band * 1e-6).clamp(0., 3000.));
+        }
+    }
+    let plain = best.clone();
+    let mut branches = vec![plain.clone()];
+    if pre != plain {
+        for fraction in [0.25, 0.5, 0.75, 1.] {
+            let mut v = pre.clone();
+            for i in 0..n {
+                if !locked(i, "prestress_mpa") {
+                    v.poses[i].prestress_mpa =
+                        Some(pre.poses[i].prestress_mpa.unwrap_or(0.) * fraction);
+                }
+            }
+            branches.push(v);
+        }
+    }
+    for mut v in branches {
+        if !quality(&v).is_some_and(|q| q.0) {
+            continue;
+        }
+        for field in ["plate_thickness", "vault", "former", "band"] {
+            for (i, &j) in owners.iter().enumerate() {
+                if locked(i, field)
+                    || field == "plate_thickness" && i != 0
+                    || field == "vault" && (!vault || i != 0)
+                {
+                    continue;
+                }
+                let set = |v: &mut Config, x| match field {
+                    "vault" => v.former = x,
+                    "band" => v.poses[i].band = Some(x),
+                    "former" => v.poses[i].former = Some(x),
+                    _ => v.plate_thickness = x,
+                };
+                let mut lo = if field == "plate_thickness" {
+                    0.0001
+                } else {
+                    0.0002
+                };
+                let mut hi = match field {
+                    "vault" => v.former,
+                    "band" => v.poses[i].band.unwrap_or(packs[j].band),
+                    "former" => v.poses[i].former.unwrap_or(packs[j].former),
+                    _ => v.plate_thickness,
+                };
+                for iter in 0..=6 {
+                    let mid = if iter == 0 { lo } else { (lo * hi).sqrt() };
+                    set(&mut v, mid);
+                    if quality(&v).is_some_and(|q| q.0) {
+                        hi = mid;
+                        if iter == 0 {
+                            break;
+                        }
+                    } else {
+                        lo = mid;
+                    }
+                }
+                set(&mut v, hi);
+            }
+        }
+        if better(&v, &best) {
+            best = v
+        }
+    }
+    Ok(best)
 }

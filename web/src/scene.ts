@@ -8,6 +8,7 @@ import {
   physicalSurfaces,
   stressRgb,
   triangles,
+  trussMembers,
 } from "./viewerGeometry";
 import type { Config, FieldMap, Metrics, Pack } from "./types";
 export type Layers = {
@@ -253,7 +254,7 @@ export function startScene(
   };
 
   for (const [idx, p] of r.packs.entries()) {
-    if (p.helix) continue;
+    if (p.helix || p.path?.length) continue;
     const group = new THREE.Group();
     group.position.copy(world(p.center));
     group.quaternion.setFromUnitVectors(
@@ -349,6 +350,14 @@ export function startScene(
             0.45,
           );
     addTo(scene, new THREE.Mesh(s.geometry.rotateX(-Math.PI / 2), m), 0, s.idx);
+  }
+  const members = trussMembers(r, layers);
+  for (const tension of [true, false]) {
+    const points = members.filter(m => m.tension === tension).flatMap(m => m.ends.map(world));
+    if (!points.length) continue;
+    const material = new THREE.LineBasicMaterial({color: tension ? 0xaac0d0 : 0x70889a});
+    mats.push(material);
+    scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points), material));
   }
   if (layers.lines) {
     const material = new THREE.LineBasicMaterial({
@@ -576,7 +585,7 @@ function canvasScene(
     }
   }
   r.packs.forEach((p, j) => {
-    if (p.helix) return;
+    if (p.helix || p.path?.length) return;
     const ro = p.radius + p.build,
       H = p.height;
     if (layers.winding) {
@@ -647,6 +656,7 @@ function canvasScene(
     });
     s.geometry.dispose();
   }
+  const members = trussMembers(r, layers);
   const lines = layers.lines ? fieldPaths(r, map.lines) : [],
     forces = layers.forces ? arrows(r) : [];
   const project = (p: THREE.Vector3) => {
@@ -774,6 +784,8 @@ function canvasScene(
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(buffer, 0, 0, w, h);
+    for (const member of members)
+      line(member.ends.map(world), member.tension ? "#a0b8ca" : "#728da0", 0.8);
     for (const pts of lines) {
       ctx.beginPath();
       let previous = false;

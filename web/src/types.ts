@@ -59,6 +59,10 @@ export type Limits = {
   probe_radius: number;
 };
 export type Config = {
+  coupling?: "bonded" | "decoupled";
+  rotational_symmetry?: number;
+  curves?: {center:Vec; u:Vec[]; v:Vec[]}[];
+  contour?: {a:number[]; b:number[]; c:number[]; d:number[]; alpha:number[]; continuous:boolean};
   mirror_z: boolean;
   mirror_reverse: boolean;
   plate_thickness: number;
@@ -87,6 +91,7 @@ export type Config = {
   poses: Pose[];
 };
 export type Pack = {
+  path?:Vec[];
   band: number;
   former: number;
   helix: Vec | null;
@@ -120,6 +125,14 @@ export type Load = {
   torque_nm: Vec;
 };
 export type Metrics = {
+  model?:string;
+  coupling?:"bonded"|"decoupled";
+  diagnostics?: {
+    theoretical_material_wh_kg:number; virial_efficiency_k:number; crushing_tax_fraction:number;
+    strain_compatibility_utilization:number; structural_mass_fraction:number; conductor_mass_fraction:number;
+    active_constraints:{name:string;utilization:number;headroom:number}[];
+    waterfall:{name:string;wh_kg:number}[];
+  };
   crushing_ratio: number;
   tension_virial_j: number;
   compression_virial_j: number;
@@ -179,6 +192,7 @@ export type FieldMap = {
 };
 export type Bound = { key: string; min: number; max: number; steps: number };
 export type Search = {
+  auto_size?:boolean; lock_uniform?:boolean; families?:string[];
   topology: {
     min_coils: number;
     max_coils: number;
@@ -248,6 +262,8 @@ export const familyNames: Record<string, string> = {
   toroidal: "Toroidal coil array",
   freeform: "Freeform assembly",
   helical: "Helical torus",
+  curve_3d:"3D Fourier curves",
+  contour_toroid:"Fourier contour toroid",
 };
 export const connectionNames: Record<string, string> = {
   series: "Series",

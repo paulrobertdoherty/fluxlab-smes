@@ -1,3 +1,5 @@
+mod headless;
+mod mcp;
 use axum::{
     extract::{DefaultBodyLimit, Path, State},
     http::StatusCode,
@@ -68,6 +70,9 @@ async fn map(State(a): State<App>, Json(c): Json<Config>) -> impl IntoResponse {
     calculate(a, move || field_map(&c, 57)).await
 }
 async fn start(State(a): State<App>, Json(s): Json<Search>) -> Result<Json<Value>, ApiError> {
+    if s.budget > 10000 {
+        return Err(invalid("Web job budget exceeds 10000"));
+    }
     let engine = Engine::new(s.clone()).map_err(invalid)?;
     let permit = a
         .cpu
@@ -152,6 +157,34 @@ fn example() -> Result<(), Box<dyn std::error::Error>> {
         serde_json::to_vec_pretty(&fluxlab::reference::helical_fixture(6))?,
     )?;
     let s = default_search();
+    let mut contour = s.clone();
+    contour.config = fluxlab::reference::contour_fixture(true);
+    contour.algorithm = "cmaes".into();
+    contour.budget = 64;
+    contour.bounds = vec![
+        Bound {
+            key: "contour.a.1".into(),
+            min: 0.02,
+            max: 0.09,
+            steps: 5,
+        },
+        Bound {
+            key: "contour.c.1".into(),
+            min: 0.02,
+            max: 0.1,
+            steps: 5,
+        },
+        Bound {
+            key: "current".into(),
+            min: 20.,
+            max: 100.,
+            steps: 5,
+        },
+    ];
+    std::fs::write(
+        "examples/contour-study.json",
+        serde_json::to_vec_pretty(&contour)?,
+    )?;
     let baseline = verified_evaluation(&s.config)?;
     let map = field_map(&s.config, 57)?;
     let report = run_search(&s, |_| {}, || false)?;
@@ -217,10 +250,29 @@ fn example() -> Result<(), Box<dyn std::error::Error>> {
     );
     Ok(())
 }
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args().collect();
     match args.get(1).map(String::as_str) {
+        Some("mcp") => return mcp::serve(),
+        Some("evolve") => return headless::evolve(&args[2..]),
+        Some("batch") => {
+            return headless::batch(std::path::Path::new(
+                args.get(2).ok_or("Supply a configs JSONL file")?,
+            ))
+        }
+        Some("diagnose") => {
+            let config: Config = headless::load(std::path::Path::new(
+                args.get(2).ok_or("Supply a configuration JSON file")?,
+            ))?;
+            let r = verified_evaluation(&config)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(
+                    &json!({"model":r.model,"coupling":r.coupling,"feasible":r.feasible,"wh_kg":r.wh_kg,"diagnostics":r.diagnostics,"violations":r.violations})
+                )?
+            );
+            return Ok(());
+        }
         Some("example") => return example(),
         Some("search") => {
             let s: Search = serde_json::from_slice(&std::fs::read(
@@ -242,8 +294,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
             return Ok(());
         }
-        _ => (),
+        Some(cmd) => return Err(format!("Unknown command {cmd}").into()),
+        None => (),
     }
+    tokio::runtime::Runtime::new()?.block_on(serve())
+}
+async fn serve() -> Result<(), Box<dyn std::error::Error>> {
     let router = application();
     let addr = std::env::var("FLUXLAB_ADDR").unwrap_or_else(|_| "127.0.0.1:3000".into());
     let listener = tokio::net::TcpListener::bind(&addr).await?;
@@ -259,6 +315,8 @@ fn application() -> Router {
         cpu: Arc::new(Semaphore::new(4)),
     };
     Router::new().route("/api/health",get(||async{Json(json!({"engine":"fluxlab","transport":"axum-sse","version":env!("CARGO_PKG_VERSION")}))}))
+      .route("/api/workspace",get(||async{headless::load::<Config>(&headless::workspace()).map(Json).map_err(|e|problem(StatusCode::NOT_FOUND,e))}))
+      .route("/api/import",post(|Json(v):Json<Value>|async{import_design(v,10000).map(Json).map_err(invalid)}))
       .route("/api/defaults",get(||async{Json(default_search())})).route("/api/evaluate",post(eval)).route("/api/map",post(map)).route("/api/freeform",post(freeform))
       .route("/api/jobs",post(start)).route("/api/jobs/{id}/events",get(events)).route("/api/jobs/{id}/cancel",post(cancel))
       .layer(DefaultBodyLimit::max(2_000_000)).with_state(app).fallback_service(ServeDir::new("dist").append_index_html_on_directories(true))

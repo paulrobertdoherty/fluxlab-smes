@@ -46,10 +46,47 @@ The web suite type-checks and bundles the production application, then compares 
 2. Choose a conductor, tension band and compression former in **Materials**. The material library allows edits to directional properties, operating conditions and normalized angular critical-current data. Each numerical parameter has a provenance label.
 3. Set any mass, envelope, capacity or sampled stray-field constraints. **Advanced parameters** controls outer radius, electrical connection, fill, component thickness, prestress and per-coil position, orientation, direction, turns and winding overrides.
 4. Open **Convert to Freeform** on an axial preset to edit individual coils, material grades, polarity or mirror symmetry. **Helical torus** starts with six 30-turn bundles at 15 A. The **Material library** can duplicate a selected grade into a custom ID and reset the browser catalog.
-5. Use the chevron beside **Run optimization** to choose differential evolution, grid, GA, NSGA-II or MAP-Elites. The last three can change topology and per-coil inputs. Set primary coordinate bounds, minimum/maximum physical coil counts, absolute radial and axial limits, population, budget and seed. Explicit per-pose current coordinates require independent circuits. Native searches allow up to 10,000 trials and browser searches allow up to 2,048.
+5. Use the chevron beside **Run optimization** to choose differential evolution, grid, GA, NSGA-II, MAP-Elites, CMA-ES or a cross-family tournament. The discovery presets load material, geometry and search bounds together. Set primary coordinate bounds, minimum/maximum physical coil counts, absolute radial and axial limits, population, budget and seed. Explicit per-pose current coordinates require independent circuits. The native web workbench accepts 10,000 trials, browser workers accept 2,048 and headless native runs accept 1,000,000.
 6. Run the search. Cancellation takes effect at a generation boundary and retains fully evaluated generations. Results include a ranked archive, four-objective Pareto frontier, verification residuals and rejection reasons. Inspect or load a Pareto point, compare scatter axes, or click an occupied architecture-grid cell to load the highest-density design found in that niche. The best accepted result is loaded if the working configuration has not changed during the run.
 7. Drag the model to orbit, scroll to zoom, click a pack to inspect it, or toggle components in the legend. The viewer shows cutaway reinforcement and representative winding courses. Rust integrates 3D field traces for each pack. Force arrows show normalized directions, and the section viewer intersects the surfaces with the x–z plane. The stress color modes show per-pack section estimates. **Calculated quantities** opens all metrics, component masses, coil forces and the inductance matrix.
 8. Export a study JSON, full results JSON, ranked CSV or frontier CSV. Full results contain both the current working evaluation and the archived search's own settings. Candidate IDs are zero-based internally and one-based in the UI and CSV.
+
+## Headless discovery
+
+Build once with `cargo build --locked --release`. Run these commands from the repository root. The first starts a Fourier-contour study. Ctrl-C finishes the current generation and writes the partial archive. The second command resumes from the last complete generation.
+
+```sh
+target/release/fluxlab evolve examples/contour-study.json --budget 20000 --top-k 12 --checkpoint run.jsonl --out results.json
+target/release/fluxlab evolve examples/contour-study.json --budget 20000 --top-k 12 --resume run.jsonl --out results.json
+target/release/fluxlab diagnose examples/helical.json
+target/release/fluxlab batch configs.jsonl > evaluations.jsonl
+```
+
+Each batch line accepts a raw config or an object with `config` and optional `auto_size`. Outputs retain input order and line numbers, including individual input errors. A journal records the study and completed generation scores. Resume uses the same seed, bounds, budget and archive size. A partial final line is recoverable. New checkpoint files must have a fresh name. Archive size defaults to eight.
+
+Use `algorithm: "tournament"` to compete freeform, toroidal, helical, Fourier toroidal and spatial-curve windings. A `families` array selects a subset for tournament, NSGA-II or MAP-Elites. Results contain the overall ranking, top feasible design per family, Pareto frontier, occupied cells and rejection counts. `diagnose` returns machine-readable material, crushing, structural and assembly density stages with ranked constraint headroom.
+
+**Import Config / Study JSON** accepts a config, study, CLI archive or exported workbench report. Dropping the file into the workspace also imports it. CLI archives open their highest-ranked design. A study imported into the browser uses the local engine’s evaluation cap.
+
+### MCP clients
+
+From this directory, register the release binary with either local client. Both examples assign the same workspace file to Fluxlab. Start the web workbench from this directory or set `FLUXLAB_WORKSPACE` to that file when starting it.
+
+```sh
+codex mcp add fluxlab --env "FLUXLAB_WORKSPACE=$PWD/fluxlab-workspace.json" -- "$PWD/target/release/fluxlab" mcp
+claude mcp add --env "FLUXLAB_WORKSPACE=$PWD/fluxlab-workspace.json" --transport stdio fluxlab -- "$PWD/target/release/fluxlab" mcp
+```
+
+Other stdio clients can launch the absolute binary path with `args` set to `["mcp"]`. The server negotiates the protocol version at initialization and reserves stdout for newline-delimited JSON-RPC. [Codex MCP configuration](https://developers.openai.com/codex/mcp) · [Claude Code stdio configuration](https://code.claude.com/docs/en/mcp#option-3-add-a-local-stdio-server) · [MCP lifecycle](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)
+
+| Tool | Inputs and output |
+| --- | --- |
+| `list_materials` | Catalog, specific tensile strengths and a complete starter config |
+| `evaluate_config` | `config`, optional `auto_size`. Returns the effective config and verified result |
+| `evaluate_batch` | `configs` with 1–256 entries and optional `auto_size`. Returns ordered outcomes |
+| `run_evolution` | `study` with up to 10,000 evaluations. Returns the search report |
+| `compare_designs` | 2–8 `configs`. Returns results and differences from the first design |
+| `export_to_workspace` | `config`. Saves it for **Load MCP design** in the native workbench and `GET /api/workspace` |
 
 ## Reproducible example
 
@@ -76,7 +113,7 @@ To regenerate the downloadable Linux release after a source change, build the na
 
 ## Physical scope
 
-The optimizer supports single, coaxial, pancake, concentric, opposing-current and mirrored freeform axial assemblies. Stepped bores transfer load through massed annular plates. Canonical toroidal arrays use a bucking cylinder, diaphragms and attachment checks. Closed helical circuits use a finite-core 3D electromagnetic model, tributary shells and centering support. Unsupported poses are excluded. Model admission requires thermal, strain, load-path, structural, envelope and numerical checks. Local stress predictions still require independent validation against measurements or finite-element analysis.
+The optimizer supports single, coaxial, pancake, concentric, opposing-current and mirrored freeform axial assemblies. Stepped bores transfer load through massed annular plates. Canonical toroidal arrays use a bucking cylinder, diaphragms and attachment checks. Closed helical circuits use a finite-core 3D electromagnetic model, tributary shells and centering support. Fourier contours and general closed curves use spatial segment fields and a free, pin-jointed ground structure. Reports identify the structural model and mechanical coupling. Unsupported poses are excluded. Model admission requires thermal, strain, load-path, structural, envelope and numerical checks. Local stress predictions still require independent validation against measurements or finite-element analysis.
 
 Reported density is **magnet-assembly energy density**. The mass model includes stabilized conductor, winding matrix, reinforcement, the connected former and optional auxiliary mass. Complete-system density requires independent mass accounting for refrigeration, shielding, conversion electronics, quench protection, insulation vessels and installation. Material assumptions and discretization tolerances limit the interpretation of every feasible result. Fluxlab is a theoretical simulation tool.
 
@@ -93,6 +130,8 @@ Reported density is **magnet-assembly energy density**. The mass model includes 
 | Path | Responsibility |
 | --- | --- |
 | `src/model.rs` | Material validation, bounded geometry families, pack poses and envelope checks |
+| `src/shapes.rs`, `src/truss.rs` | Fourier centerlines, clearance and bending checks, ground-structure equilibrium and member sizing |
+| `src/cma.rs`, `src/headless.rs`, `src/mcp.rs` | Covariance adaptation, native compute commands, generation journals and stdio tools |
 | `src/em.rs` | Finite-cell Biot–Savart fields, elliptic integrals, inductance matrix, all-space field-energy integration |
 | `src/mechanics.rs` | Body-force input contract, replaceable structural model, hoop and axial load paths, failure and buckling checks |
 | `src/solver.rs` | Coupling, critical surfaces, numerical gates, field raster and physical quantities |

@@ -18,6 +18,7 @@ fn process(v: Value) -> Result<Value, String> {
     let args = v["args"].clone();
     match v["op"].as_str().unwrap_or("") {
         "freeform" => Ok(json!(to_freeform(&read(args)?)?)),
+        "import" => import_design(args, 2048),
         "defaults" => Ok(json!(default_search())),
         "evaluate" => {
             let c: Config = read(args)?;
@@ -34,7 +35,8 @@ fn process(v: Value) -> Result<Value, String> {
             Ok(json!(p))
         }
         "settings" => {
-            let s: Search = read(args)?;
+            let mut s: Search = read(args)?;
+            s.prepare()?;
             s.validate()?;
             SETTINGS.with(|v| v.replace(Some(s)));
             Ok(Value::Null)
