@@ -61,6 +61,9 @@ async fn calculate<T: Send + 'static + Serialize>(
 async fn eval(State(a): State<App>, Json(c): Json<Config>) -> impl IntoResponse {
     calculate(a, move || verified_evaluation(&c)).await
 }
+async fn freeform(Json(c): Json<Config>) -> Result<Json<Config>, ApiError> {
+    to_freeform(&c).map(Json).map_err(invalid)
+}
 async fn map(State(a): State<App>, Json(c): Json<Config>) -> impl IntoResponse {
     calculate(a, move || field_map(&c, 57)).await
 }
@@ -142,10 +145,53 @@ async fn cancel(State(a): State<App>, Path(id): Path<u64>) -> Result<Json<Value>
     Ok(Json(json!({"cancel_requested":true})))
 }
 fn example() -> Result<(), Box<dyn std::error::Error>> {
+    std::fs::create_dir_all("public")?;
+    std::fs::create_dir_all("examples")?;
+    std::fs::write(
+        "examples/helical.json",
+        serde_json::to_vec_pretty(&fluxlab::reference::helical_fixture(6))?,
+    )?;
     let s = default_search();
-    let baseline = evaluate(&s.config, 5, true)?;
+    let baseline = verified_evaluation(&s.config)?;
     let map = field_map(&s.config, 57)?;
     let report = run_search(&s, |_| {}, || false)?;
+    let mut parity = vec![];
+    for algorithm in ["ga", "map_elites", "nsga2"] {
+        let mut study = s.clone();
+        let mut base = s.config.clone();
+        base.current = 90.;
+        study.config = fluxlab::model::to_freeform(&base)?;
+        study.bounds = vec![
+            fluxlab::optimizer::Bound {
+                key: "current".into(),
+                min: 70.,
+                max: 115.,
+                steps: 4,
+            },
+            fluxlab::optimizer::Bound {
+                key: "pose.0.band".into(),
+                min: 0.010,
+                max: 0.014,
+                steps: 4,
+            },
+        ];
+        study.algorithm = algorithm.into();
+        study.population = 4;
+        study.budget = 32;
+        study.topology.auto_size = true;
+        if algorithm == "map_elites" {
+            std::fs::write(
+                "examples/freeform-study.json",
+                serde_json::to_vec_pretty(&study)?,
+            )?;
+        }
+        let rr = run_search(&study, |_| {}, || false)?;
+        parity.push(json!({"study":study,"feasible":rr.feasible,"ranked":rr.candidates.iter().map(|a|a.id).collect::<Vec<_>>(),"cells":rr.archive.iter().map(|e|json!([e.x,e.y,e.candidate.id,e.candidate.result.wh_kg,e.candidate.result.crushing_ratio])).collect::<Vec<_>>()}));
+    }
+    std::fs::write(
+        "examples/evolution-validation.json",
+        serde_json::to_vec_pretty(&parity)?,
+    )?;
     let benchmarks = fluxlab::reference::benchmarks();
     if benchmarks.iter().any(|b| !b.passed) {
         return Err("Numerical reference fixture failed".into());
@@ -154,8 +200,6 @@ fn example() -> Result<(), Box<dyn std::error::Error>> {
         "public/validation.json",
         serde_json::to_vec_pretty(&benchmarks)?,
     )?;
-    std::fs::create_dir_all("public")?;
-    std::fs::create_dir_all("examples")?;
     std::fs::write("examples/study.json", serde_json::to_vec_pretty(&s)?)?;
     std::fs::write("examples/results.json", serde_json::to_vec_pretty(&report)?)?;
     std::fs::write(
@@ -215,7 +259,7 @@ fn application() -> Router {
         cpu: Arc::new(Semaphore::new(4)),
     };
     Router::new().route("/api/health",get(||async{Json(json!({"engine":"fluxlab","transport":"axum-sse","version":env!("CARGO_PKG_VERSION")}))}))
-      .route("/api/defaults",get(||async{Json(default_search())})).route("/api/evaluate",post(eval)).route("/api/map",post(map))
+      .route("/api/defaults",get(||async{Json(default_search())})).route("/api/evaluate",post(eval)).route("/api/map",post(map)).route("/api/freeform",post(freeform))
       .route("/api/jobs",post(start)).route("/api/jobs/{id}/events",get(events)).route("/api/jobs/{id}/cancel",post(cancel))
       .layer(DefaultBodyLimit::max(2_000_000)).with_state(app).fallback_service(ServeDir::new("dist").append_index_html_on_directories(true))
 }
@@ -273,10 +317,25 @@ mod api_tests {
         assert!(message["data"]["candidates"].as_array().unwrap().len() > 0);
     }
     #[tokio::test]
+    async fn freeform_http_conversion() {
+        let c = default_config();
+        let app = application();
+        let (status, v) = request(app.clone(), "/api/freeform", Some(json!(c))).await;
+        assert!(status.is_success());
+        let f: Config = serde_json::from_str(&v).unwrap();
+        assert_eq!(f, to_freeform(&c).unwrap());
+        let mut tor = c;
+        tor.family = "toroidal".into();
+        assert_eq!(
+            request(app, "/api/freeform", Some(json!(tor))).await.0,
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+    }
+    #[tokio::test]
     async fn public_api_rejects_invalid_studies_and_cancels_jobs() {
         let app = application();
         let mut s = default_search();
-        s.budget = 2049;
+        s.budget = 10001;
         assert_eq!(
             request(app.clone(), "/api/jobs", Some(json!(s))).await.0,
             StatusCode::UNPROCESSABLE_ENTITY

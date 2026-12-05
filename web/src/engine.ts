@@ -166,3 +166,14 @@ export function download(name: string, text: string, type: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 500);
 }
+
+export async function convert(c: Config) {
+  return (await native)
+    ? post<Config>("/api/freeform", c)
+    : getEvaluator().request<Config>("freeform", c);
+}
+export async function evaluateConfig(c: Config) {
+  return (await native)
+    ? post<Metrics>("/api/evaluate", c)
+    : getEvaluator().request<Metrics>("evaluate", c);
+}

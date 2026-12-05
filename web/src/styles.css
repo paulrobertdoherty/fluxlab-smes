@@ -1732,6 +1732,13 @@ footer i {
   padding: 0 12px;
   color: #91a2ba;
 }
+.doc-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
 .doc-downloads {
   flex-wrap: wrap;
   margin-top: 18px;
@@ -2210,4 +2217,98 @@ footer i {
 .solver-status.offline i {
   background: #ca9b60;
   box-shadow: none;
+}
+.builder-tools,
+.load-bars {
+  display: flex;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0.8rem 0;
+}
+.load-bars label {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 9rem;
+}
+.builder-tools label,
+.load-bars label,
+.margin-caption,
+.explorer p {
+  font-size: 0.8rem;
+  color: #536477;
+}
+.explorer {
+  padding: 1rem 1.4rem;
+}
+.explorer h3 {
+  font-size: 1rem;
+}
+.explorer svg {
+  width: 100%;
+  max-height: 190px;
+}
+.explorer text,
+.niche-grid small {
+  font:
+    10px "IBM Plex Mono",
+    monospace;
+  fill: #57667b;
+}
+.niche-grid {
+  display: grid;
+  grid-template-columns: 5.5rem repeat(8, minmax(0, 1fr));
+  gap: 3px;
+  align-items: center;
+  text-align: center;
+}
+.niche-row {
+  display: contents;
+}
+.niche-grid button {
+  min-height: 24px;
+  background: #f0f4f8;
+  border: 0;
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 10px;
+}
+.niche-grid button:disabled {
+  color: #aeb9c5;
+  cursor: default;
+}
+.niche-grid span,
+.margin-caption {
+  font-size: 11px;
+}
+.margin-caption {
+  margin: 0 20px 8px;
+}
+
+.force-key {
+  position: absolute;
+  left: 1rem;
+  bottom: 2.4rem;
+  padding: 0.25rem 0.45rem;
+  background: #152536d9;
+  color: #d0e2e9;
+  font:
+    10px Inter,
+    sans-serif;
+  border-radius: 4px;
+}
+.layer.forces i {
+  background: #e49d72;
+}
+.layer-list {
+  flex-wrap: wrap;
+}
+.results-card .panel-head {
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.builder-tools label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
 }

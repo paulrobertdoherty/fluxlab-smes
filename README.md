@@ -27,7 +27,7 @@ cargo run --locked --release -- example
 npm run build
 ```
 
-The example command regenerates the immutable reference study, its results, the initial field raster and the published verification fixtures. Rebuild the Wasm and reference files after changing solver or catalog code. Material edits made inside the application stay in browser storage and in exported studies.
+The example command regenerates the reference study, its archive, the initial field raster and streamlines, numerical benchmark results, and the native evolutionary parity fixtures in `examples/evolution-validation.json`. Rebuild the Wasm and reference files after changing solver or catalog code. Material edits made inside the application stay in browser storage and in exported studies.
 
 ## Verification
 
@@ -45,31 +45,38 @@ The web suite type-checks and bundles the production application, then compares 
 1. Select a family in **Design parameters**. A change of family loads that family's nominal winding arrangement. Edit dimension fields in mm and commit them with Enter or by leaving the field. The solver API uses SI.
 2. Choose a conductor, tension band and compression former in **Materials**. The material library allows edits to directional properties, operating conditions and normalized angular critical-current data. Each numerical parameter has a provenance label.
 3. Set any mass, envelope, capacity or sampled stray-field constraints. **Advanced parameters** controls outer radius, electrical connection, fill, component thickness, prestress and per-coil position, orientation, direction, turns and winding overrides.
-4. Use the chevron beside **Run optimization** to edit the search method, seed, budget and active variables. Unlisted parameters are fixed. Add material, connection and family indices for discrete search. Individual coil variables use zero-based pack indices. A fixed pack override takes precedence over a shared variable.
-5. Run the search. Cancellation takes effect at a generation boundary and retains fully evaluated generations. Results include a ranked archive, four-objective Pareto frontier, verification residuals and rejection reasons. The best accepted result is loaded if the working configuration has not changed during the run.
-6. Drag the model to orbit, scroll to zoom, click a pack to inspect it, or toggle components in the legend. The viewer shows cutaway reinforcement and representative winding courses. Field traces are integrated from a calculated meridional raster. The stress color modes show per-pack section estimates. **Calculated quantities** opens all metrics, component masses, coil forces and the inductance matrix.
-7. Export a study JSON, full results JSON, ranked CSV or frontier CSV. Full results contain both the current working evaluation and the archived search's own settings. Candidate IDs are zero-based internally and one-based in the UI and CSV.
+4. Open **Convert to Freeform** on an axial preset to edit individual coils, material grades, polarity or mirror symmetry. **Helical torus** starts with six 30-turn bundles at 15 A. The **Material library** can duplicate a selected grade into a custom ID and reset the browser catalog.
+5. Use the chevron beside **Run optimization** to choose differential evolution, grid, GA, NSGA-II or MAP-Elites. The last three can change topology and per-coil inputs. Set primary coordinate bounds, minimum/maximum physical coil counts, absolute radial and axial limits, population, budget and seed. Explicit per-pose current coordinates require independent circuits. Native searches allow up to 10,000 trials and browser searches allow up to 2,048.
+6. Run the search. Cancellation takes effect at a generation boundary and retains fully evaluated generations. Results include a ranked archive, four-objective Pareto frontier, verification residuals and rejection reasons. Inspect or load a Pareto point, compare scatter axes, or click an occupied architecture-grid cell to load the highest-density design found in that niche. The best accepted result is loaded if the working configuration has not changed during the run.
+7. Drag the model to orbit, scroll to zoom, click a pack to inspect it, or toggle components in the legend. The viewer shows cutaway reinforcement and representative winding courses. Rust integrates 3D field traces for each pack. Force arrows show normalized directions, and the section viewer intersects the surfaces with the x–z plane. The stress color modes show per-pack section estimates. **Calculated quantities** opens all metrics, component masses, coil forces and the inductance matrix.
+8. Export a study JSON, full results JSON, ranked CSV or frontier CSV. Full results contain both the current working evaluation and the archived search's own settings. Candidate IDs are zero-based internally and one-based in the UI and CSV.
 
 ## Reproducible example
 
 ```sh
 cargo run --locked --release -- search examples/study.json > reproduced.json
+cargo run --locked --release -- search examples/freeform-study.json > freeform-results.json
+cargo run --locked --release -- evaluate examples/helical.json > helical-results.json
 ```
 
 The supplied study uses three coaxial coils, NbTi, a high-strength steel band and a stainless-steel former. Four active variables are inner radius, winding build, operating current and turns. Differential evolution uses seed 42 and 64 evaluations.
 
 | Quantity | Reference configuration | Best feasible configuration discovered |
 | --- | ---: | ---: |
-| Stored energy | 0.05173 kWh | 0.16594 kWh |
+| Stored energy | 0.05173 kWh | 0.16642 kWh |
 | Modeled magnet mass | 488.06 kg | 593.22 kg |
-| Gravimetric density | 0.105995 Wh/kg | 0.279725 Wh/kg |
-| Sampled peak winding field | 1.630 T | 3.058 T |
+| Gravimetric density | 0.105995 Wh/kg | 0.280534 Wh/kg |
+| Sampled peak winding field | 1.630 T | 3.110 T |
 
-The native example accepts 46 of 64 evaluations. The highest-ranked configuration is C–016. Its field-energy residual is 1.75% and equilibrium virial residual is 2.65%. The full numerical values are in [examples/results.json](examples/results.json). Repeating the seed and inputs reproduces trial order; last-bit elementary-function differences across platforms can occur. The archive concerns this budget and these material assumptions. Global optimality has not been established.
+The native example accepts 46 of 64 evaluations. Its highest-ranked configuration is C–016. Its field-energy residual is 0.45% and its equilibrium virial residual is 1.55%. Repeating the seed and inputs reproduces the trial sequence. Small platform-dependent floating-point differences are possible. Rankings apply to the selected budget and modeled assembly. [Full archive](examples/results.json)
+
+The six-bundle helical fixture has R = 0.9 m, a = 0.3 m, 30 turns per bundle and 15 A. The integrated major-radius force decreases from 9.45 N at pitch 2 to 1.34 N at pitch 6. At pitch 6 the inductive energy is 14.87 J. The force-moment and field-energy residuals are 9.29% and 7.03%. This tests a pitch trend and the numerical consistency thresholds. Local shell and attachment stress predictions need independent validation.
+
+To regenerate the downloadable Linux release after a source change, build the native executable for Linux x86-64, rebuild the Wasm, regenerate the example and build the frontend. Run `python3 scripts/package-release.py --binary target/release/fluxlab` from the project root. This creates `public/downloads/fluxlab-smes.zip` and copies it to the built site. The distribution contains the executable, built web application, source, lockfiles, tests and references. The extracted copy omits a nested ZIP. To add its download button locally, run `npm run bundle` using the included executable.
 
 ## Physical scope
 
-The optimizer ranks single cylindrical solenoids, multiple coaxial solenoids, stacked pancakes, concentric solenoids and opposing-current axial configurations. Toroidal circular arrays and general isolated coil poses support electromagnetic inspection, including mutual inductance, net forces, torques and an independent 3D field-energy integral. Three-dimensional bending, centering-force support and overturning load transfer must be solved before such configurations can enter the feasible archive. The helical torus reference check is an analytical extension benchmark.
+The optimizer supports single, coaxial, pancake, concentric, opposing-current and mirrored freeform axial assemblies. Stepped bores transfer load through massed annular plates. Canonical toroidal arrays use a bucking cylinder, diaphragms and attachment checks. Closed helical circuits use a finite-core 3D electromagnetic model, tributary shells and centering support. Unsupported poses are excluded. Model admission requires thermal, strain, load-path, structural, envelope and numerical checks. Local stress predictions still require independent validation against measurements or finite-element analysis.
 
 Reported density is **magnet-assembly energy density**. The mass model includes stabilized conductor, winding matrix, reinforcement, the connected former and optional auxiliary mass. Complete-system density requires independent mass accounting for refrigeration, shielding, conversion electronics, quench protection, insulation vessels and installation. Material assumptions and discretization tolerances limit the interpretation of every feasible result. Fluxlab is a theoretical simulation tool.
 
@@ -89,6 +96,7 @@ Reported density is **magnet-assembly energy density**. The mass model includes 
 | `src/em.rs` | Finite-cell Biot–Savart fields, elliptic integrals, inductance matrix, all-space field-energy integration |
 | `src/mechanics.rs` | Body-force input contract, replaceable structural model, hoop and axial load paths, failure and buckling checks |
 | `src/solver.rs` | Coupling, critical surfaces, numerical gates, field raster and physical quantities |
+| `src/evolution.rs` | Coil-set crossover, mutation, separation repair, wall sizing and NSGA-II selection |
 | `src/optimizer.rs` | Seeded proposals, bounded numerical search, parallel scoring and feasible archives |
 | `src/wasm.rs` | Length-prefixed JSON ABI and independent worker-local search state |
 | `src/main.rs` | Axum HTTP/SSE, cancellation, CLI entry points and example generation |
@@ -100,6 +108,7 @@ A new structural implementation implements `StructuralModel::solve` and can be p
 | --- | --- | --- |
 | GET | `/api/health`, `/api/defaults` | Runtime identity, default reproducible search |
 | POST | `/api/evaluate` | Configuration → verified physical quantities and violations |
+| POST | `/api/freeform` | Axial preset → explicit freeform assembly with equivalent signed currents |
 | POST | `/api/map` | Configuration → x–z field raster, in-plane vectors and full field magnitude |
 | POST | `/api/jobs` | Search settings → job ID |
 | GET | `/api/jobs/{id}/events` | SSE JSON progress snapshots and terminal archive |

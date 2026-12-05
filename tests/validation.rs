@@ -189,7 +189,13 @@ fn full_mass_and_geometry_guards() {
     c.family = "toroidal".into();
     c.count = 4;
     let t = evaluate(&c, 2, false).unwrap();
-    assert!(!t.feasible && !t.mechanical_supported && t.energy_j > 0.);
+    assert!(
+        t.mechanical_supported
+            && t.structures
+                .iter()
+                .any(|m| m.kind == "vault" && m.mass > 0.)
+            && t.energy_j > 0.
+    );
 }
 #[test]
 fn invalid_bounds_cancellation_and_empty_archive() {
@@ -252,4 +258,337 @@ fn exhaustive_discrete_grid_and_fixed_inputs() {
         .all(|v| v.config.turns == s.config.turns));
     s.bounds.clear();
     assert_eq!(run_search(&s, |_| {}, || false).unwrap().evaluated, 1);
+}
+
+#[test]
+fn mirrored_freeform_conversion_and_reversed_axes() {
+    let mut c = default_config();
+    c.count = 2;
+    c.connection = "parallel".into();
+    c.poses = vec![
+        Pose::default(),
+        Pose {
+            tilt: 180.,
+            ..Default::default()
+        },
+    ];
+    let p = geometry(&c).unwrap();
+    assert!(p[1].coaxial());
+    let r = evaluate(&c, 5, true).unwrap();
+    let f = to_freeform(&c).unwrap();
+    let q = evaluate(&f, 5, true).unwrap();
+    close(q.energy_j, r.energy_j, 1e-11);
+    close(q.mass_kg, r.mass_kg, 1e-11);
+    assert!(q.packs[1].current < 0. && r.matrix[0][1] < 0.);
+    close(q.loads[0].axial_n, r.loads[0].axial_n, 1e-10);
+    let mut f = f;
+    f.count = 1;
+    f.poses = vec![Pose {
+        z: 0.17,
+        ..Default::default()
+    }];
+    f.mirror_z = true;
+    f.mirror_reverse = true;
+    f.connection = "parallel".into();
+    let p = geometry(&f).unwrap();
+    assert_eq!(p.len(), 2);
+    assert_eq!(p[0].current, c.current / 2.);
+    assert_eq!(p[0].current, -p[1].current);
+    assert_eq!(p[0].center[2], -p[1].center[2]);
+    f.count = 9;
+    f.poses.resize(9, f.poses[0].clone());
+    assert!(geometry(&f).is_err());
+}
+fn stepped() -> Config {
+    let mut c = default_config();
+    c.family = "freeform".into();
+    c.count = 2;
+    c.current = 90.;
+    c.poses = vec![
+        Pose {
+            z: -0.09,
+            ..Default::default()
+        },
+        Pose {
+            radius: Some(0.55),
+            z: 0.09,
+            ..Default::default()
+        },
+    ];
+    c
+}
+#[test]
+fn stepped_plate_mass_strength_and_absolute_envelope() {
+    let mut c = stepped();
+    let r = verified_evaluation(&c).unwrap();
+    let plate = r.structures.iter().find(|p| p.kind == "plate").unwrap();
+    assert!(r.feasible && plate.stress_pa > 10e6);
+    close(
+        plate.mass,
+        std::f64::consts::PI
+            * (plate.outer.powi(2) - plate.inner.powi(2))
+            * plate.height
+            * c.support.density,
+        1e-12,
+    );
+    close(
+        r.mass.supports,
+        r.structures.iter().map(|s| s.mass).sum(),
+        1e-12,
+    );
+    close(
+        r.tension_virial_j + r.compression_virial_j,
+        r.virial_j,
+        1e-12,
+    );
+    let mut s = default_search();
+    s.config = c.clone();
+    s.algorithm = "ga".into();
+    s.budget = 1;
+    s.bounds.clear();
+    s.topology.axial_limit = 0.15;
+    assert!(plate.z + plate.height / 2. > s.topology.axial_limit);
+    assert_eq!(run_search(&s, |_| {}, || false).unwrap().feasible, 0);
+    c.plate_thickness = 0.0002;
+    let thin = verified_evaluation(&c).unwrap();
+    assert!(!thin.feasible && thin.loads[0].utilization > 1.);
+    c.plate_thickness = 0.;
+    assert!(geometry(&c).is_err());
+}
+#[test]
+fn signed_axial_resultants_and_buckling() {
+    use fluxlab::mechanics::{BandFormer, BodyLoad, Loads, StructuralModel};
+    let mut c = default_config();
+    c.family = "single".into();
+    c.count = 1;
+    c.height = 3.;
+    c.former = 0.001;
+    c.support.transverse_tensile = 1e12;
+    let p = geometry(&c).unwrap();
+    for sign in [-1., 1.] {
+        let body: Vec<_> = [-1., 1.]
+            .iter()
+            .map(|&z| {
+                let f = z * sign * 1e6;
+                BodyLoad {
+                    coil: 0,
+                    position: [c.radius, 0., z],
+                    force: [0., 0., f],
+                    radius: c.radius,
+                    radial_unit: [1., 0., 0.],
+                    axial_coordinate: z,
+                    axial_n: f,
+                    radial_n: 0.,
+                    volume_m3: 1.,
+                }
+            })
+            .collect();
+        let mut l = vec![Loads::default()];
+        let response = BandFormer.solve(&c, &p, &body, &mut l).unwrap();
+        assert!(response.supported);
+        if sign > 0. {
+            assert_eq!(l[0].axial_tension_n, 1e6);
+            assert_eq!(l[0].axial_compression_n, 0.);
+            assert_eq!(l[0].buckling_utilization, 0.)
+        } else {
+            assert_eq!(l[0].axial_tension_n, 0.);
+            assert_eq!(l[0].axial_compression_n, 1e6);
+            assert!(l[0].buckling_utilization > 1.)
+        }
+    }
+}
+#[test]
+fn coupled_band_preload_in_both_load_states() {
+    let mut c = default_config();
+    c.family = "single".into();
+    c.count = 1;
+    let plain = evaluate(&c, 5, false).unwrap();
+    c.prestress_mpa = 2.;
+    let pre = evaluate(&c, 5, false).unwrap();
+    assert!(
+        pre.strain < plain.strain
+            && pre.loads[0].buckling_utilization > plain.loads[0].buckling_utilization
+    );
+    c.current = 0.001;
+    c.prestress_mpa = 150.;
+    let cold = evaluate(&c, 5, false).unwrap();
+    assert!(!cold.feasible && cold.loads[0].buckling_utilization > 1.);
+}
+#[test]
+fn helical_centering_virial_and_clearances() {
+    let mut c = default_config();
+    c.family = "helical".into();
+    c.major_radius = 0.9;
+    c.radius = 0.3;
+    c.build = 0.02;
+    c.height = 0.025;
+    c.count = 6;
+    c.turns = 30;
+    c.current = 15.;
+    c.band = 0.002;
+    c.former = 0.002;
+    c.pitch_number = 2;
+    let low = evaluate(&c, 5, false).unwrap();
+    c.pitch_number = 6;
+    let r = verified_evaluation(&c).unwrap();
+    assert!(r.feasible && r.virial_residual < 0.12 && r.field_residual.unwrap() < 0.10);
+    assert!(
+        r.major_radial_force_n.abs() < 0.3 * low.major_radial_force_n.abs()
+            && r.force_balance_index > 0.
+    );
+    assert!(r.paths.len() == 6 && r.mass.supports > 0. && r.mass.reinforcement > 0.);
+    c.pitch_number = 0;
+    assert!(geometry(&c).is_err());
+    c.pitch_number = 25;
+    assert!(geometry(&c).is_err());
+    c.pitch_number = 6;
+    c.build = 1.3;
+    assert!(geometry(&c).is_err());
+    c.build = 0.02;
+    c.former = 0.;
+    assert!(geometry(&c).is_err());
+}
+#[test]
+fn unequal_modules_and_unsupported_pose_mass() {
+    let mut c = default_config();
+    c.family = "toroidal".into();
+    c.count = 4;
+    c.current = 20.;
+    c.poses = vec![Pose {
+        radius: Some(0.25),
+        turns: Some(840),
+        ..Default::default()
+    }];
+    let r = evaluate(&c, 3, true).unwrap();
+    assert!(r.mechanical_supported);
+    let ties: Vec<_> = r.structures.iter().filter(|s| s.link.is_some()).collect();
+    assert_eq!(ties.len(), 3);
+    assert!(ties.iter().all(|s| s.mass > 0. && s.stress_pa > 0.));
+    assert!(r.loads[0].utilization != r.loads[1].utilization);
+    c.family = "coaxial".into();
+    c.poses[0].x = 1.4;
+    let r = evaluate(&c, 2, false).unwrap();
+    assert!(!r.mechanical_supported && !r.feasible);
+    let detached = &r.packs[0];
+    let shell = std::f64::consts::PI
+        * (detached.radius.powi(2) - (detached.radius - detached.former).powi(2))
+        * detached.height
+        * detached.support.density;
+    close(
+        r.mass.supports,
+        shell + r.structures.iter().map(|m| m.mass).sum::<f64>(),
+        1e-12,
+    );
+}
+fn fixed(key: &str, v: f64) -> Bound {
+    Bound {
+        key: key.into(),
+        min: v,
+        max: v,
+        steps: 2,
+    }
+}
+#[test]
+fn genetic_coordinates_survive_repair_and_archive_replay() {
+    let mut s = default_search();
+    s.config = stepped();
+    s.config.poses[1].radius = None;
+    s.config.poses[1].z = s.config.poses[0].z;
+    assert!(geometry(&s.config).is_err());
+    s.algorithm = "ga".into();
+    s.budget = 20;
+    s.population = 4;
+    s.topology.auto_size = true;
+    let mut custom = s.config.support.clone();
+    custom.id = "test-custom".into();
+    custom.name = "Test custom alloy".into();
+    s.materials = vec![custom.clone()];
+    s.bounds = vec![
+        fixed("family", 6.),
+        fixed("connection", 3.),
+        fixed("count", 2.),
+        fixed("radius", 0.31),
+        fixed("pose.0.z", -0.10),
+        fixed("pose.1.current", 80.),
+        fixed("pose.0.band", 0.014),
+        fixed("support_grade", database().structures.len() as f64),
+    ];
+    for alg in ["ga", "nsga2", "map_elites"] {
+        s.algorithm = alg.into();
+        let mut e = Engine::new(s.clone()).unwrap();
+        let mut inputs = std::collections::BTreeMap::new();
+        while e.done < e.total {
+            let batch = e
+                .propose()
+                .into_iter()
+                .map(|t| {
+                    let conf = s.configure(&t).unwrap();
+                    let sc = score(&s, t.clone());
+                    assert_eq!(sc.config.as_ref(), Some(&conf));
+                    inputs.insert(t.id, conf);
+                    sc
+                })
+                .collect();
+            e.accept(batch).unwrap();
+        }
+        let r = e.report(false);
+        assert!(r.feasible > 0);
+        let replay = run_search(&s, |_| {}, || false).unwrap();
+        assert_eq!(
+            serde_json::to_string(&r.archive).unwrap(),
+            serde_json::to_string(&replay.archive).unwrap()
+        );
+        for a in r
+            .candidates
+            .iter()
+            .chain(r.archive.iter().map(|v| &v.candidate))
+        {
+            assert_eq!(a.config, inputs[&a.id]);
+            assert_eq!(a.config.count, 2);
+            assert_eq!(a.config.support.id, custom.id);
+            let p = geometry(&a.config).unwrap();
+            assert_eq!(p[0].radius, 0.31);
+            assert_eq!(p[0].center[2], -0.10);
+            assert_eq!(p[0].band, 0.014);
+            assert_eq!(p[1].current.abs(), 80.);
+            close(
+                verified_evaluation(&a.config).unwrap().wh_kg,
+                a.result.wh_kg,
+                1e-10,
+            );
+        }
+        assert!(r.frontier.iter().all(|p| p.config == inputs[&p.id]));
+    }
+    s.topology.max_coils = 1;
+    assert!(s.validate().is_err());
+}
+#[test]
+fn helical_family_and_connection_coordinates() {
+    let mut s = default_search();
+    s.algorithm = "ga".into();
+    s.bounds = vec![
+        fixed("family", 7.),
+        fixed("connection", 2.),
+        fixed("count", 4.),
+        fixed("radius", 0.25),
+        fixed("height", 0.02),
+        fixed("build", 0.017),
+        fixed("major_radius", 1.),
+        fixed("pitch_number", 3.),
+        fixed("current", 60.),
+    ];
+    let t = Trial {
+        id: 0,
+        values: s.bounds.iter().map(|b| b.min).collect(),
+        genome: Some(to_freeform(&s.config).unwrap()),
+    };
+    let c = s.configure(&t).unwrap();
+    let p = geometry(&c).unwrap();
+    assert_eq!(p.len(), 4);
+    for pack in p {
+        assert_eq!(pack.helix.unwrap()[1], 3.);
+        assert_eq!(pack.current, 15.);
+        assert_eq!(pack.radius, 0.25);
+        assert_eq!(pack.build, 0.017)
+    }
 }

@@ -85,6 +85,12 @@ pub struct Pose {
     pub radius: Option<f64>,
     pub build: Option<f64>,
     pub turns: Option<u32>,
+    pub height: Option<f64>,
+    pub band: Option<f64>,
+    pub former: Option<f64>,
+    pub prestress_mpa: Option<f64>,
+    pub reinforcement: Option<Material>,
+    pub support: Option<Material>,
 }
 #[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
 pub struct Limits {
@@ -97,6 +103,14 @@ pub struct Limits {
 }
 #[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
 pub struct Config {
+    #[serde(default)]
+    pub mirror_z: bool,
+    #[serde(default)]
+    pub mirror_reverse: bool,
+    #[serde(default = "pitch")]
+    pub pitch_number: u32,
+    #[serde(default = "plate")]
+    pub plate_thickness: f64,
     pub family: String,
     pub count: usize,
     pub radius: f64,
@@ -121,10 +135,20 @@ pub struct Config {
     #[serde(default)]
     pub poses: Vec<Pose>,
 }
+fn pitch() -> u32 {
+    6
+}
+fn plate() -> f64 {
+    0.012
+}
 pub fn default_config() -> Config {
     let db = database();
     let select = |items: &[Material], id: &str| items.iter().find(|m| m.id == id).unwrap().clone();
     Config {
+        mirror_z: false,
+        mirror_reverse: false,
+        pitch_number: pitch(),
+        plate_thickness: plate(),
         family: "coaxial".into(),
         count: 3,
         radius: 0.32,
@@ -159,6 +183,13 @@ pub fn default_config() -> Config {
 
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct Pack {
+    pub band: f64,
+    pub former: f64,
+    pub prestress_mpa: f64,
+    pub reinforcement: Material,
+    pub support: Material,
+    pub helix: Option<[f64; 3]>, // major radius, poloidal turns, phase
+
     pub center: V3,
     pub axis: V3,
     pub radius: f64,
@@ -172,9 +203,31 @@ impl Pack {
         self.radius + self.build
     }
     pub fn coaxial(&self) -> bool {
-        self.axis[2] > 1. - 1e-12 && self.center[0].abs() + self.center[1].abs() < 1e-12
+        self.helix.is_none()
+            && self.axis[2].abs() > 1. - 1e-12
+            && self.center[0].abs() + self.center[1].abs() < 1e-12
+    }
+    pub fn point(&self, t: f64) -> V3 {
+        let [r, n, phase] = self.helix.unwrap();
+        let angle = n * t + phase;
+        let rho = r + self.radius * angle.cos();
+        [rho * t.cos(), rho * t.sin(), self.radius * angle.sin()]
+    }
+    pub fn path_length(&self) -> f64 {
+        let [r, n, _] = self.helix.unwrap();
+        (0..96)
+            .map(|i| {
+                (r + self.radius * (std::f64::consts::TAU * (i as f64 + 0.5) / 96.).cos())
+                    .hypot(n * self.radius)
+            })
+            .sum::<f64>()
+            * std::f64::consts::TAU
+            / 96.
     }
     pub fn volume(&self) -> f64 {
+        if self.helix.is_some() {
+            return self.path_length() * self.build * self.height;
+        }
         PI * (self.outer().powi(2) - self.radius.powi(2)) * self.height
     }
 }
@@ -223,13 +276,17 @@ pub fn geometry(c: &Config) -> Result<Vec<Pack>, String> {
         "concentric",
         "opposing",
         "toroidal",
+        "helical",
+        "freeform",
     ]
     .contains(&c.family.as_str())
     {
         return Err("Unsupported geometry family".into());
     }
-    if !(1..=12).contains(&c.count)
-        || c.poses.len() > 12
+    if !(1..=16).contains(&c.count)
+        || c.poses.len() > 16
+        || !in_range(c.plate_thickness, 0.0001, 1.)
+        || !(1..=24).contains(&c.pitch_number)
         || !(1..=100_000).contains(&c.turns)
         || !in_range(c.radius, 0.01, 10.)
         || !in_range(c.build, 0.001, 2.)
@@ -273,6 +330,19 @@ pub fn geometry(c: &Config) -> Result<Vec<Pack>, String> {
     if !["series", "parallel", "opposing", "independent"].contains(&c.connection.as_str()) {
         return Err("Unknown electrical connection".into());
     }
+    let free = c.family == "freeform";
+    let hel = c.family == "helical";
+    if free && c.poses.len() != c.count {
+        return Err("Freeform requires one pose per primary coil".into());
+    }
+    let twins = if free && c.mirror_z {
+        c.poses.iter().filter(|p| p.z > 1e-12).count()
+    } else {
+        0
+    };
+    if twins + c.count > 16 {
+        return Err("Mirror expansion exceeds 16 coils".into());
+    }
     let n = if c.family == "single" { 1 } else { c.count };
     let mut out: Vec<Pack> = Vec::with_capacity(n);
     for i in 0..n {
@@ -291,7 +361,7 @@ pub fn geometry(c: &Config) -> Result<Vec<Pack>, String> {
         let center = [
             p.x + if tor { c.major_radius * phi.cos() } else { 0. },
             p.y + if tor { c.major_radius * phi.sin() } else { 0. },
-            p.z + if tor || concentric {
+            p.z + if tor || concentric || free || hel {
                 0.
             } else {
                 (i as f64 - (n - 1) as f64 / 2.) * (c.height + c.gap)
@@ -316,42 +386,114 @@ pub fn geometry(c: &Config) -> Result<Vec<Pack>, String> {
         };
         let current = sign
             * match c.connection.as_str() {
-                "parallel" => c.current / n as f64,
+                "parallel" => c.current / (n + twins) as f64,
                 "independent" => p.current.unwrap_or(c.current),
                 _ => c.current,
             };
         let coil = Pack {
+            band: p.band.unwrap_or(c.band),
+            former: p.former.unwrap_or(c.former),
+            prestress_mpa: p.prestress_mpa.unwrap_or(c.prestress_mpa),
+            reinforcement: p.reinforcement.unwrap_or_else(|| c.reinforcement.clone()),
+            support: p.support.unwrap_or_else(|| c.support.clone()),
+            helix: hel.then_some([c.major_radius, c.pitch_number as f64, phi]),
             center,
             axis: [theta.sin() * az.cos(), theta.sin() * az.sin(), theta.cos()],
             radius,
             build: p.build.unwrap_or(c.build),
-            height: c.height,
+            height: p.height.unwrap_or(c.height),
             turns: p.turns.unwrap_or(c.turns),
             current,
         };
-        if !in_range(radius, c.former + 0.001, 25.)
+        if !valid_material(&coil.reinforcement, false)
+            || !valid_material(&coil.support, false)
+            || !in_range(coil.prestress_mpa, 0., 3000.)
+            || !in_range(coil.height, 0.001, 10.)
+            || !in_range(coil.band, 0.0002, 1.)
+            || !in_range(coil.former, 0.0002, 1.)
+            || !in_range(radius, coil.former + 0.001, 25.)
             || !in_range(coil.build, 0.001, 2.)
             || !(1..=100_000).contains(&coil.turns)
             || !in_range(current.abs(), 0.00001, 1e7)
         {
             return Err("Invalid winding or former dimensions, turns or current".into());
         }
-        for q in &out {
+        if free && !coil.coaxial() {
+            return Err("Freeform requires coaxial poses".into());
+        }
+        if hel
+            && (norm(center) > 1e-12
+                || p.tilt != 0.
+                || p.azimuth != 0.
+                || p.radius.is_some_and(|r| r != c.radius)
+                || c.major_radius
+                    <= radius
+                        + coil.build.hypot(coil.height) / 2.
+                        + coil.band.max(coil.former)
+                        + c.former)
+        {
+            return Err("Invalid common torus or inner shell clearance".into());
+        }
+        out.push(coil.clone());
+        if free && c.mirror_z && p.z > 1e-12 {
+            let mut twin = coil.clone();
+            twin.center[2] = -p.z;
+            if c.mirror_reverse {
+                twin.current *= -1.
+            }
+            out.push(twin)
+        }
+    }
+    if c.family == "toroidal"
+        && out
+            .iter()
+            .any(|p| c.major_radius <= p.outer() + p.band + c.former)
+    {
+        return Err("Insufficient bucking cylinder clearance".into());
+    }
+    if hel {
+        // Lower bound on centerline separation between different phase bundles
+        // or successive poloidal revolutions. Bound each sampled angular interval.
+        let r = c.radius;
+        let big = c.major_radius;
+        let k = c.pitch_number as f64;
+        let width = out
+            .iter()
+            .map(|p| p.build.hypot(p.height) + 2. * p.band.max(p.former))
+            .fold(0., f64::max);
+        let step = PI / (128. * k);
+        let speed = (big + r).hypot(k * r);
+        for phase in 0..n {
+            for i in 0..=(PI / step).ceil() as usize {
+                let dt = i as f64 * step;
+                if phase == 0 && dt < PI / k {
+                    continue;
+                }
+                let da = k * dt - 2. * PI * phase as f64 / n as f64;
+                let bound = 2. * ((big - r) * (dt / 2.).sin()).hypot(r * (da / 2.).sin().abs())
+                    - speed * step / 2.;
+                if bound < width {
+                    return Err("Helical bundle clearance is insufficient".into());
+                }
+            }
+        }
+        return Ok(out);
+    }
+    for (i, coil) in out.iter().enumerate() {
+        for q in &out[..i] {
             let separated = if coil.coaxial() && q.coaxial() {
                 (coil.center[2] - q.center[2]).abs() >= (coil.height + q.height) / 2. - 1e-10
-                    || coil.radius - c.former >= q.outer() + c.band - 1e-10
-                    || q.radius - c.former >= coil.outer() + c.band - 1e-10
+                    || coil.radius - coil.former >= q.outer() + q.band - 1e-10
+                    || q.radius - q.former >= coil.outer() + coil.band - 1e-10
             } else {
-                // A conservative circumsphere test for the general-pose field model.
                 norm(sub(coil.center, q.center))
-                    >= (coil.outer() + c.band).hypot(coil.height / 2.)
-                        + (q.outer() + c.band).hypot(q.height / 2.)
+                    >= (coil.outer() + coil.band).hypot(coil.height / 2.)
+                        + (q.outer() + q.band).hypot(q.height / 2.)
             };
             if !separated {
                 return Err("Winding or structural envelopes intersect".into());
             }
         }
-        out.push(coil);
     }
     // A former bridging an axial gap can intersect a third, differently sized
     // winding even when every pair of winding packs is disjoint.
@@ -363,21 +505,64 @@ pub fn geometry(c: &Config) -> Result<Vec<Pack>, String> {
             .clone()
             .map(|q| q.center[2] - q.height / 2.)
             .fold(f64::INFINITY, f64::min);
-        let hi = connected
+        let mut hi = connected
             .map(|q| q.center[2] + q.height / 2.)
             .fold(f64::NEG_INFINITY, f64::max);
+        if needs_plate(&out) {
+            hi = plate_z(&out);
+        }
         for q in out
             .iter()
             .filter(|q| q.coaxial() && (q.radius - p.radius).abs() >= 1e-9)
         {
             if q.center[2] + q.height / 2. > lo + 1e-10
                 && q.center[2] - q.height / 2. < hi - 1e-10
-                && q.outer() + c.band > p.radius - c.former + 1e-10
-                && q.radius - c.former < p.radius - 1e-10
+                && q.outer() + q.band > p.radius - p.former + 1e-10
+                && q.radius - q.former < p.radius - 1e-10
             {
                 return Err("Continuous former intersects a neighbouring load path".into());
             }
         }
     }
     Ok(out)
+}
+
+/// The common plate takes reactions from sleeves terminating at its lower face.
+pub fn needs_plate(p: &[Pack]) -> bool {
+    p.iter().all(Pack::coaxial) && p.iter().any(|q| (q.radius - p[0].radius).abs() > 1e-9)
+}
+pub fn plate_z(p: &[Pack]) -> f64 {
+    p.iter()
+        .map(|q| q.center[2] + q.height / 2.)
+        .fold(f64::NEG_INFINITY, f64::max)
+}
+pub fn to_freeform(c: &Config) -> Result<Config, String> {
+    let packs = geometry(c)?;
+    if !packs.iter().all(Pack::coaxial) {
+        return Err("Conversion requires coaxial packs".into());
+    }
+    let mut v = c.clone();
+    v.family = "freeform".into();
+    v.connection = "independent".into();
+    v.count = packs.len();
+    v.mirror_z = false;
+    v.poses = packs
+        .iter()
+        .map(|p| Pose {
+            z: p.center[2],
+            radius: Some(p.radius),
+            build: Some(p.build),
+            height: Some(p.height),
+            turns: Some(p.turns),
+            current: Some(p.current.abs()),
+            reverse: p.current * p.axis[2] < 0.,
+            band: Some(p.band),
+            former: Some(p.former),
+            prestress_mpa: Some(p.prestress_mpa),
+            support: Some(p.support.clone()),
+            reinforcement: Some(p.reinforcement.clone()),
+            ..Pose::default()
+        })
+        .collect();
+    Ok(v)
 }

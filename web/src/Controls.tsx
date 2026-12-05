@@ -7,7 +7,10 @@ import {
   Settings2,
   SlidersHorizontal,
 } from "lucide-react";
-import { useState } from "react";
+import Freeform from "./Freeform";
+import { convert, native } from "./engine";
+import type { Metrics } from "./types";
+import { useEffect, useState } from "react";
 import {
   connectionNames,
   emptyPose,
@@ -15,6 +18,7 @@ import {
   type Bound,
   type Config,
   type Database,
+  type Pose,
   type Search,
 } from "./types";
 import { Modal, NumberField, Select } from "./ui";
@@ -35,10 +39,43 @@ export function Controls({
   change,
   openLibrary,
   advanced,
-}: { advanced: () => void } & Props) {
+  result,
+}: { advanced: () => void; result: Metrics | null } & Props) {
   const [tab, setTab] = useState("Geometry");
+  const [builder, openBuilder] = useState(false),
+    [message, notify] = useState("");
+  async function openFree() {
+    try {
+      if (["helical", "toroidal"].includes(c.family))
+        change({
+          ...c,
+          family: "freeform",
+          count: 1,
+          poses: [emptyPose()],
+          mirror_z: false,
+        });
+      else if (c.family !== "freeform") change(await convert(c));
+      openBuilder(true);
+      notify("");
+    } catch (e) {
+      notify(String(e));
+    }
+  }
   const put = (k: keyof Config, v: unknown) => change({ ...c, [k]: v });
   const presets: Record<string, Partial<Config>> = {
+    helical: {
+      count: 6,
+      major_radius: 0.9,
+      radius: 0.3,
+      build: 0.02,
+      height: 0.025,
+      turns: 30,
+      current: 15,
+      band: 0.004,
+      former: 0.004,
+      pitch_number: 6,
+      prestress_mpa: 0,
+    },
     single: { count: 1, height: 0.28 },
     coaxial: { count: 3, height: 0.105, gap: 0.062 },
     pancake: { count: 5, height: 0.028, gap: 0.022 },
@@ -75,23 +112,65 @@ export function Controls({
               value={c.family}
               options={familyNames}
               onChange={(v) =>
-                change({
-                  ...c,
-                  ...presets[v],
-                  family: v,
-                  poses: [],
-                  connection:
-                    c.connection === "opposing" ? "series" : c.connection,
-                })
+                v === "freeform"
+                  ? void openFree()
+                  : change({
+                      ...c,
+                      ...presets[v],
+                      family: v,
+                      mirror_z: false,
+                      mirror_reverse: false,
+                      poses: [],
+                      connection:
+                        c.connection === "opposing" ? "series" : c.connection,
+                    })
               }
             />
+            {!["toroidal", "helical"].includes(c.family) && (
+              <button className="text-btn" onClick={openFree}>
+                {c.family === "freeform"
+                  ? "Edit freeform coils"
+                  : "Convert to Freeform"}{" "}
+                <ArrowUpRight size={14} />
+              </button>
+            )}
+            {message && <p role="alert">{message}</p>}
+            {builder && c.family === "freeform" && (
+              <Freeform
+                c={c}
+                db={db}
+                result={result}
+                change={change}
+                close={() => openBuilder(false)}
+              />
+            )}
+            {c.family === "helical" && (
+              <div className="form-grid">
+                <NumberField
+                  label="Major radius"
+                  value={c.major_radius * 1000}
+                  unit="mm"
+                  onChange={(v) => put("major_radius", v / 1000)}
+                />
+                <NumberField
+                  label="Poloidal turns per revolution"
+                  value={c.pitch_number}
+                  min={1}
+                  max={24}
+                  step={1}
+                  onChange={(v) => put("pitch_number", v)}
+                />
+              </div>
+            )}
             <div className="form-grid">
               <label className="field">
                 <span>Coil count</span>
                 <span className="stepper">
                   <button
                     aria-label="Remove one coil"
-                    disabled={c.count <= 1 || c.family === "single"}
+                    disabled={
+                      c.count <= 1 || ["single", "freeform"].includes(c.family)
+                    }
                     onClick={() => put("count", c.count - 1)}
                   >
                     <Minus size={13} />
@@ -99,7 +178,9 @@ export function Controls({
                   <output>{c.family === "single" ? 1 : c.count}</output>
                   <button
                     aria-label="Add one coil"
-                    disabled={c.count >= 12 || c.family === "single"}
+                    disabled={
+                      c.count >= 16 || ["single", "freeform"].includes(c.family)
+                    }
                     onClick={() => put("count", c.count + 1)}
                   >
                     <Plus size={13} />
@@ -122,7 +203,11 @@ export function Controls({
               ].map(([k, l]) => (
                 <NumberField
                   key={k}
-                  label={l}
+                  label={
+                    k === "radius" && c.family === "helical"
+                      ? "Minor radius"
+                      : l
+                  }
                   value={(c[k as keyof Config] as number) * 1000}
                   min={k === "gap" ? 0 : k === "radius" ? 10 : 1}
                   unit="mm"
@@ -300,6 +385,7 @@ export function Advanced({
             [
               ["band", "Band thickness", "mm", 1000],
               ["former", "Former thickness", "mm", 1000],
+              ["plate_thickness", "Transfer plate thickness", "mm", 1000],
               ["fill", "Conductor fill", "%", 100],
               ["prestress_mpa", "Band prestress", "MPa", 1],
               ["safety", "Strength safety factor", "", 1],
@@ -398,6 +484,8 @@ export function Advanced({
   );
 }
 export const variableLabels: Record<string, string> = {
+  pitch_number: "Poloidal turns",
+  plate_thickness: "Plate thickness",
   radius: "Inner radius",
   build: "Winding build",
   outer_radius: "Outer radius",
@@ -452,6 +540,10 @@ export function SearchSettings({
 }) {
   const [s, set] = useState<Search>(structuredClone(search)),
     [error, setError] = useState("");
+  const [cap, setCap] = useState(2048);
+  useEffect(() => {
+    void native.then((n) => setCap(n ? 10000 : 2048));
+  }, []);
   const [addKey, pick] = useState("height");
   const keys = { ...variableLabels };
   for (let i = 0; i < (s.config.family === "single" ? 1 : s.config.count); i++)
@@ -461,6 +553,10 @@ export function SearchSettings({
       "z",
       "tilt",
       "azimuth",
+      "height",
+      "band",
+      "former",
+      "prestress_mpa",
       "turns",
       "current",
       "reverse",
@@ -479,7 +575,12 @@ export function SearchSettings({
   const add = () => {
     const k = available[addKey] ? addKey : Object.keys(available)[0];
     if (!k) return;
-    const raw = s.config[k as keyof Config];
+    const [, index, property] = k.split(".");
+    const raw = k.startsWith("pose.")
+      ? (s.config.poses[Number(index)]?.[property as keyof Pose] ??
+        s.config[property as keyof Config] ??
+        0)
+      : s.config[k as keyof Config];
     const defaultVal =
       typeof raw === "number"
         ? raw
@@ -490,6 +591,15 @@ export function SearchSettings({
       k.includes("grade") || ["connection", "family"].includes(k);
     let min = defaultVal * 0.75,
       max = defaultVal * 1.25;
+    if (min > max) [min, max] = [max, min];
+    if (
+      defaultVal === 0 &&
+      k.startsWith("pose.") &&
+      ["x", "y", "z"].includes(property)
+    ) {
+      min = -s.config.height / 2;
+      max = s.config.height / 2;
+    }
     if (categorical) {
       min = 0;
       max =
@@ -498,13 +608,20 @@ export function SearchSettings({
           : k.includes("grade")
             ? db.structures.length - 1
             : k === "family"
-              ? 4
+              ? 7
               : 3;
     }
-    if (k === "count" || k === "turns" || k.endsWith(".turns")) {
+    if (
+      k === "count" ||
+      k === "pitch_number" ||
+      k === "turns" ||
+      k.endsWith(".turns")
+    ) {
       min = Math.max(1, Math.floor(min));
       max = Math.ceil(max);
     }
+    if (k === "count") max = Math.min(16, max);
+    if (k === "pitch_number") max = Math.min(24, max);
     if (k === "fill") max = Math.min(0.95, max);
     if (k.endsWith(".reverse")) {
       min = 0;
@@ -543,6 +660,27 @@ export function SearchSettings({
             setError("Choose outer radius or winding build as a variable.");
             return;
           }
+          if (s.population !== 0 && s.population < 4) {
+            setError(
+              "Choose an automatic population of 0 or a population of at least 4.",
+            );
+            return;
+          }
+          const t = s.topology;
+          if (
+            ["ga", "nsga2", "map_elites"].includes(s.algorithm) &&
+            (t.min_coils > t.max_coils ||
+              s.bounds.some(
+                (b) =>
+                  b.key === "count" &&
+                  (b.min < t.min_coils || b.max > t.max_coils),
+              ))
+          ) {
+            setError(
+              "Coil-count bounds must fit within the architecture limits.",
+            );
+            return;
+          }
           change(s);
           close();
         }}
@@ -552,6 +690,9 @@ export function SearchSettings({
             label="Search method"
             value={s.algorithm}
             options={{
+              ga: "Genetic algorithm",
+              nsga2: "NSGA-II",
+              map_elites: "MAP-Elites",
               de: "Differential evolution",
               grid: "Bounded grid search",
             }}
@@ -561,7 +702,7 @@ export function SearchSettings({
             label="Evaluation budget"
             value={s.budget}
             min={1}
-            max={2048}
+            max={cap}
             step={1}
             onChange={(v) => set({ ...s, budget: v })}
           />
@@ -574,10 +715,76 @@ export function SearchSettings({
             onChange={(v) => set({ ...s, seed: v })}
           />
         </div>
+        <div className="form-grid three separated">
+          <Select
+            label="Optimization goal"
+            value={s.goal}
+            options={{
+              wh_kg: "Energy density",
+              force_balanced: "Force balance",
+              low_stray: "Low stray field",
+              diversity: "Diversity (MAP-Elites)",
+            }}
+            onChange={(v) =>
+              set({
+                ...s,
+                goal: v,
+                algorithm: v === "diversity" ? "map_elites" : s.algorithm,
+              })
+            }
+          />
+          <NumberField
+            label="Population (0 = automatic)"
+            min={0}
+            max={128}
+            step={1}
+            value={s.population}
+            onChange={(v) => set({ ...s, population: v })}
+          />
+        </div>
+        {["ga", "nsga2", "map_elites"].includes(s.algorithm) && (
+          <>
+            <h3 className="form-heading ruled">Architecture limits</h3>
+            <div className="form-grid three">
+              {(
+                [
+                  ["min_coils", "Minimum coils"],
+                  ["max_coils", "Maximum coils"],
+                  ["radial_limit", "Maximum radius (m)"],
+                  ["axial_limit", "Maximum |z| (m)"],
+                ] as const
+              ).map(([k, label]) => (
+                <NumberField
+                  key={k}
+                  label={label}
+                  value={s.topology[k]}
+                  min={k.endsWith("coils") ? 1 : 0.001}
+                  max={k.endsWith("coils") ? 16 : 200}
+                  onChange={(v) =>
+                    set({ ...s, topology: { ...s.topology, [k]: v } })
+                  }
+                />
+              ))}
+            </div>
+            <label>
+              <input
+                type="checkbox"
+                checked={s.topology.auto_size}
+                onChange={(e) =>
+                  set({
+                    ...s,
+                    topology: { ...s.topology, auto_size: e.target.checked },
+                  })
+                }
+              />{" "}
+              Auto-size freeform reinforcement and formers
+            </label>
+          </>
+        )}
         <h3 className="form-heading ruled">Optimization bounds</h3>
         <p className="muted">
-          Only variables listed here can change during a search. All lengths are
-          in meters.
+          Listed bounds constrain trial coordinates. Genetic methods also vary
+          coil topology and unbounded coil dimensions. Lengths are in meters.
         </p>
         <div className="bounds-list">
           {s.bounds.map((b, i) => (
@@ -640,8 +847,9 @@ export function SearchSettings({
         ) && (
           <div className="note">
             Catalog indices start at 0 in library order. Geometry order is
-            single, coaxial, pancake, concentric, opposing. Connection order is
-            series, opposing, parallel, independent.
+            single, coaxial, pancake, concentric, opposing, toroidal, freeform
+            and helical. Connection order is series, opposing, parallel,
+            independent.
           </div>
         )}
         {error && <p className="error-message">{error}</p>}

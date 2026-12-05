@@ -66,3 +66,56 @@ assert.throws(
 console.log(
   "Wasm/native parity passed for the baseline, field raster, seeded archive, Pareto frontier and invalid inputs.",
 );
+
+// Fixtures produced by the native Rayon executable during the example build.
+for (const expected of JSON.parse(
+  await readFile("examples/evolution-validation.json", "utf8"),
+)) {
+  const s = expected.study,
+    ctrl = await engine(),
+    evaluator = await engine();
+  let progress = ctrl("start", s);
+  evaluator("settings", s);
+  while (progress.evaluated < progress.total) {
+    const scores = ctrl("next", null).map((t) => evaluator("score", t));
+    progress = ctrl("accept", scores.reverse());
+  }
+  const r = ctrl("finish", false);
+  assert.ok(expected.feasible > 0, s.algorithm + " nonempty native archive");
+  assert.equal(r.feasible, expected.feasible, s.algorithm + " feasible");
+  assert.deepEqual(
+    r.candidates.map((c) => c.id),
+    expected.ranked,
+    s.algorithm + " ranked IDs",
+  );
+  assert.deepEqual(
+    r.archive.map((e) => [e.x, e.y, e.candidate.id]),
+    expected.cells.map((e) => e.slice(0, 3)),
+    s.algorithm + " niches",
+  );
+  for (const [i, e] of r.archive.entries()) {
+    const q = e.candidate.result;
+    for (const [actual, v] of [
+      [q.wh_kg, expected.cells[i][3]],
+      [q.crushing_ratio, expected.cells[i][4]],
+    ])
+      assert.ok(
+        Math.abs(actual - v) < 1e-9 * Math.max(1, Math.abs(v)),
+        s.algorithm + " objective",
+      );
+    assert.ok(
+      Math.abs(
+        evaluator("evaluate", e.candidate.config).energy_j / q.energy_j - 1,
+      ) < 1e-8,
+      s.algorithm + " replay",
+    );
+  }
+  console.log(
+    s.algorithm +
+      " native/Wasm parity: " +
+      r.feasible +
+      " feasible, " +
+      r.archive.length +
+      " occupied niches",
+  );
+}

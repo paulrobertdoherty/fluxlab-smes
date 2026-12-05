@@ -20,6 +20,8 @@ import {
   type Progress,
   type Report,
 } from "./types";
+import { evaluateConfig } from "./engine";
+import { Explorer } from "./Explorer";
 import { Modal, Row, Segments, Status } from "./ui";
 export function MetricDetails({
   r,
@@ -134,6 +136,15 @@ export function MetricDetails({
           <Row label="Homogeneous K">
             {r.k === null ? "Mixed or anisotropic" : num(r.k, 5)}
           </Row>
+          <Row label="Tensile virial">{sci(r.tension_virial_j)} J</Row>
+          <Row label="Compressive virial">{sci(r.compression_virial_j)} J</Row>
+          <Row label="Crushing ratio">{sci(r.crushing_ratio)}</Row>
+          <Row label="Force imbalance index">{sci(r.force_balance_index)}</Row>
+          {c.family === "helical" && (
+            <Row label="Integrated major-radius force">
+              {sci(r.major_radial_force_n)} N
+            </Row>
+          )}
           <Row label="Weighted structural index">{num(r.virial_index, 5)}</Row>
         </div>
       </div>
@@ -171,7 +182,9 @@ export function MetricDetails({
                 "Inward",
                 "Net axial",
                 "Azimuthal",
-                "Axial section",
+                "Section tension",
+                "Section compression",
+                "Imbalance",
               ].map((x) => (
                 <th key={x}>{x}</th>
               ))}
@@ -186,10 +199,12 @@ export function MetricDetails({
                   l.inward_n,
                   l.axial_n,
                   l.circumferential_n,
-                  l.axial_section_n,
+                  l.axial_tension_n,
+                  l.axial_compression_n,
                 ].map((v, j) => (
                   <td key={j}>{num(v / 1000, 3)}</td>
                 ))}
+                <td>{num(l.force_balance_index, 3)}</td>
               </tr>
             ))}
           </tbody>
@@ -367,7 +382,13 @@ export function History({
         )}
       </svg>
       <div className="chart-footer">
-        <span>Candidate evaluations</span>
+        <span>
+          Candidate evaluations · {h.at(-1)?.feasible ?? 0} feasible ·{" "}
+          {h.at(-1)?.coverage ?? 0}/64 niches
+          {h.at(-1)?.best_fitness != null
+            ? " · Fitness " + sci(h.at(-1)!.best_fitness!)
+            : ""}
+        </span>
         <span className="mono">
           {h.at(-1)?.evaluated ?? 0} / {total}
         </span>
@@ -387,6 +408,8 @@ export function Margins({
   const ratios = [
     ["Critical current", 1 - r.current_margin],
     ["Allowable stress", Math.max(...r.loads.map((l) => l.utilization))],
+    ["Compression", Math.max(...r.loads.map((l) => l.compression_utilization))],
+    ["Buckling", Math.max(...r.loads.map((l) => l.buckling_utilization))],
     ["Conductor strain", r.strain / c.sc.strainLimit],
   ] as const;
   return (
@@ -432,6 +455,10 @@ export function Margins({
           ))
         )}
       </div>
+      <p className="margin-caption">
+        Crushing ratio {num(r.crushing_ratio, 3)} · Force imbalance{" "}
+        {num(r.force_balance_index, 3)}
+      </p>
       <button className="card-footer-btn" onClick={details}>
         <Activity size={15} />
         Calculated quantities
@@ -449,10 +476,13 @@ export function Comparison({
   r: Report;
   example: boolean;
   inspect: (c: Candidate) => void;
-  apply: (c: Candidate) => void;
+  apply: (c: Pick<Candidate, "config" | "id">) => void;
 }) {
-  const [tab, setTab] = useState<"ranked" | "pareto" | "rejected">("ranked");
+  const [tab, setTab] = useState<"ranked" | "pareto" | "rejected" | "archive">(
+    "ranked",
+  );
   const [limit, setLimit] = useState(8);
+  const [error, setError] = useState("");
   const rows =
     tab === "ranked"
       ? r.candidates.map((c) => ({ id: c.id, ...c.result }))
@@ -471,6 +501,7 @@ export function Comparison({
           items={[
             { id: "ranked", label: "Ranked" },
             { id: "pareto", label: "Pareto frontier" },
+            { id: "archive", label: "Architecture grid" },
             { id: "rejected", label: "Rejections" },
           ]}
         />
@@ -482,12 +513,22 @@ export function Comparison({
         <span>
           {example ? "Reference example" : "Search result"} · {r.feasible}{" "}
           feasible of {r.evaluated} evaluated ·{" "}
-          {r.search.algorithm === "de"
-            ? "Differential evolution"
-            : "Grid search"}
+          {
+            {
+              de: "Differential evolution",
+              grid: "Grid search",
+              ga: "Genetic algorithm",
+              nsga2: "NSGA-II",
+              map_elites: "MAP-Elites",
+            }[r.search.algorithm]
+          }
         </span>
       </div>
-      {tab === "rejected" ? (
+      {error && <p role="alert">{error}</p>}
+      {(tab === "pareto" || tab === "archive") && (
+        <Explorer report={r} grid={tab === "archive"} apply={apply} />
+      )}
+      {tab === "archive" ? null : tab === "rejected" ? (
         <div className="card-inset">
           {Object.keys(r.rejections).length ? (
             Object.entries(r.rejections).map(([message, count]) => (
@@ -511,7 +552,7 @@ export function Comparison({
                     "Capacity",
                     "Mass",
                     "Stray field",
-                    tab === "ranked" ? "Configuration" : "Search coordinates",
+                    "Configuration",
                   ].map((x) => (
                     <th key={x}>{x}</th>
                   ))}
@@ -551,18 +592,27 @@ export function Comparison({
                           </button>
                         </div>
                       ) : (
-                        <span
-                          className="mono"
-                          title={r.search.bounds
-                            .map(
-                              (b, k) => b.key + " = " + r.frontier[i].values[k],
-                            )
-                            .join(", ")}
-                        >
-                          {r.frontier[i].values
-                            .map((x) => Number(x.toPrecision(3)))
-                            .join(" · ")}
-                        </span>
+                        <div className="table-actions">
+                          <button
+                            onClick={async () => {
+                              const p = r.frontier[i];
+                              try {
+                                setError("");
+                                inspect({
+                                  ...p,
+                                  result: await evaluateConfig(p.config),
+                                });
+                              } catch (e) {
+                                setError(String(e));
+                              }
+                            }}
+                          >
+                            Inspect
+                          </button>
+                          <button onClick={() => apply(r.frontier[i])}>
+                            Load
+                          </button>
+                        </div>
                       )}
                     </td>
                   </tr>

@@ -14,6 +14,12 @@ fn steps() -> u32 {
 }
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct Search {
+    #[serde(default)]
+    pub topology: Topology,
+    #[serde(default = "default_goal")]
+    pub goal: String,
+    #[serde(default)]
+    pub population: usize,
     pub config: Config,
     pub bounds: Vec<Bound>,
     pub seed: u32,
@@ -22,9 +28,35 @@ pub struct Search {
     #[serde(default)]
     pub materials: Vec<Material>,
 }
+fn default_goal() -> String {
+    "wh_kg".into()
+}
+#[derive(Clone, Serialize, Deserialize, Debug)]
+#[serde(default)]
+pub struct Topology {
+    pub min_coils: usize,
+    pub max_coils: usize,
+    pub radial_limit: f64,
+    pub axial_limit: f64,
+    pub auto_size: bool,
+}
+impl Default for Topology {
+    fn default() -> Self {
+        Self {
+            min_coils: 1,
+            max_coils: 16,
+            radial_limit: 20.,
+            axial_limit: 20.,
+            auto_size: false,
+        }
+    }
+}
 pub fn default_search() -> Search {
     Search {
         config: default_config(),
+        topology: Topology::default(),
+        goal: default_goal(),
+        population: 0,
         seed: 42,
         budget: 64,
         algorithm: "de".into(),
@@ -47,11 +79,15 @@ pub fn default_search() -> Search {
 }
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct Trial {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub genome: Option<Config>,
     pub id: usize,
     pub values: Vec<f64>,
 }
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct Scored {
+    pub config: Option<Config>,
+    pub violation_score: f64,
     pub trial: Trial,
     pub result: Option<ResultSet>,
     pub reason: Option<String>,
@@ -66,6 +102,9 @@ pub struct Candidate {
 }
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct FrontierPoint {
+    pub config: Config,
+    pub crushing_ratio: f64,
+    pub k: Option<f64>,
     pub id: usize,
     pub wh_kg: f64,
     pub energy_kwh: f64,
@@ -75,6 +114,8 @@ pub struct FrontierPoint {
 }
 #[derive(Clone, Serialize, Deserialize, Debug, Default)]
 pub struct Progress {
+    pub best_fitness: Option<f64>,
+    pub coverage: usize,
     pub evaluated: usize,
     pub total: usize,
     pub feasible: usize,
@@ -82,6 +123,8 @@ pub struct Progress {
 }
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct Report {
+    pub model_version: String,
+    pub archive: Vec<Niche>,
     pub evaluated: usize,
     pub feasible: usize,
     pub cancelled: bool,
@@ -92,24 +135,57 @@ pub struct Report {
     pub search: Search,
 }
 
+#[derive(Clone, Serialize, Deserialize, Debug)]
+pub struct Niche {
+    pub x: usize,
+    pub y: usize,
+    pub candidate: Candidate,
+}
+fn niche(r: &ResultSet) -> (usize, usize) {
+    (
+        ((r.crushing_ratio.max(0.) / (1. + r.crushing_ratio.max(0.)) * 8.) as usize).min(7),
+        ((r.packs.len() - 1) / 2).min(7),
+    )
+}
 fn choices(key: &str) -> Option<&'static [&'static str]> {
     match key {
-        "family" => Some(&["single", "coaxial", "pancake", "concentric", "opposing"]),
+        "family" => Some(&[
+            "single",
+            "coaxial",
+            "pancake",
+            "concentric",
+            "opposing",
+            "toroidal",
+            "freeform",
+            "helical",
+        ]),
         "connection" => Some(&["series", "opposing", "parallel", "independent"]),
         _ => None,
     }
 }
-fn material_choices(key: &str) -> &'static [Material] {
-    if matches!(key, "sc_grade") {
+fn material_choices<'a>(s: &'a Search, k: &str) -> Vec<&'a Material> {
+    let sc = k == "sc_grade";
+    let base = if sc {
         &database().superconductors
     } else {
         &database().structures
+    };
+    let mut all: Vec<_> = base
+        .iter()
+        .map(|m| s.materials.iter().find(|e| e.id == m.id).unwrap_or(m))
+        .collect();
+    for m in &s.materials {
+        if (m.tc > 0.) == sc && !all.iter().any(|x| x.id == m.id) {
+            all.push(m)
+        }
     }
+    all
 }
 fn integer(k: &str) -> bool {
     matches!(
         k,
         "count"
+            | "pitch_number"
             | "turns"
             | "family"
             | "connection"
@@ -125,7 +201,7 @@ fn valid_bound(k: &str) -> Option<(f64, f64)> {
     }
     if let Some(path) = k.strip_prefix("pose.") {
         let (i, field) = path.split_once('.')?;
-        if i.parse::<usize>().ok()? >= 12 {
+        if i.parse::<usize>().ok()? >= 16 {
             return None;
         }
         return match field {
@@ -133,12 +209,15 @@ fn valid_bound(k: &str) -> Option<(f64, f64)> {
             "tilt" => Some((-180., 180.)),
             "azimuth" => Some((-360., 360.)),
             "reverse" => Some((0., 1.)),
-            "radius" | "build" | "current" | "turns" => valid_bound(field),
+            "radius" | "build" | "current" | "turns" | "band" | "former" | "height"
+            | "prestress_mpa" => valid_bound(field),
             _ => None,
         };
     }
     match k {
-        "count" => Some((1., 12.)),
+        "pitch_number" => Some((1., 24.)),
+        "plate_thickness" => Some((0.0001, 1.)),
+        "count" => Some((1., 16.)),
         "radius" | "outer_radius" => Some((0.01, 10.)),
         "build" => Some((0.001, 2.)),
         "height" => Some((0.001, 10.)),
@@ -157,7 +236,8 @@ fn valid_bound(k: &str) -> Option<(f64, f64)> {
         _ => None,
     }
 }
-fn current_value(c: &Config, k: &str) -> f64 {
+fn current_value(s: &Search, k: &str) -> f64 {
+    let c = &s.config;
     if let Some(opts) = choices(k) {
         return opts
             .iter()
@@ -173,23 +253,17 @@ fn current_value(c: &Config, k: &str) -> f64 {
     match k {
         "temperature" => c.sc.temperature,
         "outer_radius" => c.radius + c.build,
-        "sc_grade" => database()
-            .superconductors
-            .iter()
-            .position(|m| m.id == c.sc.id)
-            .unwrap_or(0) as f64,
-        "reinforcement_grade" | "support_grade" => database()
-            .structures
-            .iter()
-            .position(|m| {
-                m.id == if k == "support_grade" {
-                    &c.support.id
-                } else {
-                    &c.reinforcement.id
-                }
-                .as_str()
-            })
-            .unwrap_or(0) as f64,
+        "sc_grade" | "reinforcement_grade" | "support_grade" => {
+            let mat = match k {
+                "sc_grade" => &c.sc,
+                "reinforcement_grade" => &c.reinforcement,
+                _ => &c.support,
+            };
+            material_choices(s, k)
+                .iter()
+                .position(|m| m.id == mat.id)
+                .unwrap_or(0) as f64
+        }
         _ if k.starts_with("pose.") => {
             let path: Vec<_> = k.split('.').collect();
             let pose = c
@@ -203,27 +277,60 @@ fn current_value(c: &Config, k: &str) -> f64 {
             } else {
                 v[path[2]]
                     .as_f64()
-                    .unwrap_or_else(|| current_value(c, path[2]))
+                    .unwrap_or_else(|| current_value(s, path[2]))
             }
         }
         _ => serde_json::to_value(c).unwrap()[k].as_f64().unwrap_or(0.),
     }
 }
 impl Search {
+    fn evolutionary(&self) -> bool {
+        matches!(self.algorithm.as_str(), "ga" | "nsga2" | "map_elites")
+    }
     pub fn validate(&self) -> Result<(), String> {
-        geometry(&self.config)?;
+        let geom = geometry(&self.config);
+        if let Err(e) = geom {
+            if !(self.evolutionary() && self.config.family == "freeform" && e.contains("intersect"))
+            {
+                return Err(e);
+            }
+        }
+        let top = &self.topology;
+        if !(1..=16).contains(&top.min_coils)
+            || !(top.min_coils..=16).contains(&top.max_coils)
+            || !in_range(top.radial_limit, 0.01, 200.)
+            || !in_range(top.axial_limit, 0.001, 200.)
+            || !(self.population == 0 || (4..=128).contains(&self.population))
+            || !["wh_kg", "force_balanced", "low_stray", "diversity"].contains(&self.goal.as_str())
+        {
+            return Err("Invalid search envelope, population or goal".into());
+        }
         if self.budget == 0
-            || self.budget > 2048
+            || self.budget
+                > if cfg!(target_arch = "wasm32") {
+                    2048
+                } else {
+                    10000
+                }
             || self.bounds.len() > 32
             || self.materials.len() > 32
-            || !["de", "grid"].contains(&self.algorithm.as_str())
+            || !["de", "grid", "ga", "map_elites", "nsga2"].contains(&self.algorithm.as_str())
         {
-            return Err("Invalid optimizer budget (1–2048), method or variable count".into());
+            return Err("Invalid optimizer budget, method or variable count".into());
         }
         let mut keys = vec![];
         for b in &self.bounds {
-            let (lo, hi) =
+            let (lo, mut hi) =
                 valid_bound(&b.key).ok_or_else(|| format!("Unsupported variable: {}", b.key))?;
+            if b.key.ends_with("_grade") {
+                hi = (material_choices(self, &b.key).len() - 1) as f64
+            }
+            if b.key == "count"
+                && self.evolutionary()
+                && (b.min < top.min_coils as f64 || b.max > top.max_coils as f64)
+            {
+                return Err("Count bounds conflict with topology bounds".into());
+            }
             if keys.contains(&b.key.as_str())
                 || !in_range(b.min, lo, hi)
                 || !in_range(b.max, b.min, hi)
@@ -244,11 +351,31 @@ impl Search {
         if t.values.len() != self.bounds.len() {
             return Err("Mismatched trial dimensions".into());
         }
-        let mut v = serde_json::to_value(&self.config).map_err(|e| e.to_string())?;
+        let mut base = t.genome.as_ref().unwrap_or(&self.config).clone();
+        if let Some((b, x)) = self
+            .bounds
+            .iter()
+            .zip(&t.values)
+            .find(|(b, _)| b.key == "family")
+        {
+            if !in_range(*x, b.min, b.max) || x.fract() != 0. {
+                return Err("Invalid family coordinate".into());
+            }
+            let family = choices("family").unwrap()[*x as usize];
+            if family != base.family {
+                if family == "freeform" {
+                    base = to_freeform(&base)?;
+                } else {
+                    base.poses.clear();
+                    base.mirror_z = false;
+                }
+            }
+        }
+        let mut v = serde_json::to_value(&base).map_err(|e| e.to_string())?;
         let mut temperature = None;
         let mut outer = None;
         for (b, &x) in self.bounds.iter().zip(&t.values) {
-            if !in_range(x, b.min, b.max) {
+            if !in_range(x, b.min, b.max) || (integer(&b.key) && x.fract() != 0.) {
                 return Err("Trial outside bounds".into());
             }
             let k = b.key.as_str();
@@ -260,9 +387,9 @@ impl Search {
             if let Some(opts) = choices(k) {
                 v[k] = serde_json::json!(opts[x as usize])
             } else if k.ends_with("_grade") {
-                let m = &material_choices(k)[x as usize];
+                let m = material_choices(self, k)[x as usize];
                 let slot = k.trim_end_matches("_grade");
-                if v[slot]["id"] != m.id {
+                {
                     v[slot] = serde_json::to_value(
                         self.materials.iter().find(|a| a.id == m.id).unwrap_or(m),
                     )
@@ -294,69 +421,122 @@ impl Search {
         if let Some(r) = outer {
             v["build"] = serde_json::json!(r - v["radius"].as_f64().unwrap())
         }
-        serde_json::from_value(v).map_err(|e| e.to_string())
+        let mut c: Config = serde_json::from_value(v).map_err(|e| e.to_string())?;
+        if self.bounds.iter().any(|b| b.key.ends_with(".current")) && c.connection != "independent"
+        {
+            return Err("A per-coil current coordinate requires independent circuits".into());
+        }
+        if c.family == "single" && self.bounds.iter().any(|b| b.key == "count") && c.count != 1 {
+            return Err("Single solenoid requires one coil".into());
+        }
+        if self.evolutionary() {
+            crate::evolution::repair(self, &mut c)?
+        }
+        Ok(c)
     }
 }
 pub fn score(s: &Search, t: Trial) -> Scored {
-    let evaluation = (|| {
-        let c = s.configure(&t)?;
-        let packs = geometry(&c)?;
-        if !packs.iter().all(Pack::coaxial) {
-            return Err("Unsupported three-dimensional load path".into());
-        }
-        let mass = mass_budget(&c, &packs).total();
-        let (d, h, _) = envelope(&packs, &c);
-        if c.limits.mass.is_some_and(|x| mass > x)
-            || c.limits.diameter.is_some_and(|x| d > x)
-            || c.limits.height.is_some_and(|x| h > x)
+    let mut scored = Scored {
+        trial: t,
+        config: None,
+        result: None,
+        reason: None,
+        fitness: -1.,
+        violation_score: 1.,
+    };
+    let result = (|| {
+        let c = s.configure(&scored.trial)?;
+        scored.config = Some(c.clone());
+        let packs = geometry(&c).map_err(|e| {
+            scored.violation_score = crate::evolution::overlap(&c);
+            e
+        })?;
+        let primary = if c.family == "single" { 1 } else { c.count };
+        if s.bounds
+            .iter()
+            .filter_map(|b| b.key.strip_prefix("pose."))
+            .filter_map(|p| p.split('.').next()?.parse::<usize>().ok())
+            .any(|i| i >= primary)
         {
-            return Err("Mass or dimension screen".into());
+            return Err("Bounded coordinate is outside the active coil list".into());
         }
-        if c.sc.temperature >= c.sc.tc {
-            return Err("Temperature above critical surface".into());
+        if s.bounds.iter().any(|b| b.key == "count") && packs.len() != c.count {
+            return Err("Bounded coil count differs from physical assembly".into());
         }
-        let coarse = evaluate(&c, 2, false)?;
-        // Only screen clearly infeasible points. Close calls get the fine pass.
-        if coarse.current_margin < -0.2 {
-            return Err("Critical-current screen".into());
+        let coarse = evaluate(&c, screening_level(&packs), false)?;
+        if coarse.current_margin < -0.2 || coarse.loads.iter().any(|l| l.utilization > 1.35) {
+            scored.violation_score = coarse.violation_score;
+            return Err(coarse.violations.join(" · "));
         }
-        if coarse.loads.iter().any(|l| l.utilization > 1.35) {
-            return Err("Structural stress screen".into());
+        let fine = verify_after_screen(&c, coarse.energy_j)?;
+        if s.evolutionary() {
+            let z = packs
+                .iter()
+                .map(|p| {
+                    if p.helix.is_some() || c.family == "toroidal" {
+                        fine.height / 2.
+                    } else {
+                        p.center[2].abs() + p.height / 2.
+                    }
+                })
+                .chain(fine.structures.iter().map(|m| {
+                    m.link.map_or(m.z.abs() + m.height / 2., |v| {
+                        v[0][2].abs().max(v[1][2].abs()) + m.outer
+                    })
+                }))
+                .fold(0., f64::max);
+            if fine.diameter / 2. > s.topology.radial_limit
+                || z > s.topology.axial_limit
+                || !(s.topology.min_coils..=s.topology.max_coils).contains(&packs.len())
+            {
+                scored.violation_score = (fine.diameter / 2. / s.topology.radial_limit - 1.)
+                    .max(0.)
+                    + (z / s.topology.axial_limit - 1.).max(0.)
+                    + 0.01;
+                return Err("Topology envelope exceeded".into());
+            }
         }
-        let fine = verified_evaluation(&c)?;
         if !fine.feasible {
+            scored.violation_score = fine.violation_score;
             return Err(fine.violations.join(" · "));
-        }
-        if (fine.energy_j / coarse.energy_j - 1.).abs() > 0.08 {
-            return Err("Energy changes by more than 8% under refinement".into());
         }
         Ok(fine)
     })();
-    match evaluation {
-        Ok(result) => Scored {
-            trial: t,
-            fitness: result.wh_kg,
-            result: Some(result),
-            reason: None,
-        },
-        Err(reason) => Scored {
-            trial: t,
-            fitness: -1.,
-            result: None,
-            reason: Some(reason),
-        },
+    match result {
+        Ok(r) => {
+            scored.violation_score = 0.;
+            scored.fitness = match s.goal.as_str() {
+                "force_balanced" => {
+                    r.wh_kg
+                        / (1.
+                            + r.crushing_ratio
+                            + r.loads
+                                .iter()
+                                .map(|l| l.buckling_utilization.max(l.compression_utilization))
+                                .fold(0., f64::max))
+                }
+                "low_stray" => r.wh_kg / (1. + r.stray_mt),
+                _ => r.wh_kg,
+            };
+            scored.result = Some(r)
+        }
+        Err(e) => {
+            scored.fitness = -scored.violation_score.max(1e-9);
+            scored.reason = Some(e)
+        }
     }
+    scored
 }
-struct Random(u64);
+pub(crate) struct Random(u64);
 impl Random {
-    fn next(&mut self) -> f64 {
+    pub(crate) fn next(&mut self) -> f64 {
         self.0 = self.0.wrapping_add(0x9E3779B97F4A7C15);
         let mut z = self.0;
         z = (z ^ (z >> 30)).wrapping_mul(0xBF58476D1CE4E5B9);
         z = (z ^ (z >> 27)).wrapping_mul(0x94D049BB133111EB);
         ((z ^ (z >> 31)) >> 11) as f64 / 9007199254740992.
     }
-    fn index(&mut self, n: usize) -> usize {
+    pub(crate) fn index(&mut self, n: usize) -> usize {
         (self.next() * n as f64) as usize
     }
 }
@@ -369,18 +549,27 @@ pub struct Engine {
     pub done: usize,
     pub total: usize,
     all: Vec<Scored>,
+    frontier: Vec<FrontierPoint>,
+    niches: BTreeMap<(usize, usize), Scored>,
+    feasible: usize,
+    best: Option<f64>,
+    best_fitness: Option<f64>,
     history: Vec<Progress>,
     rejections: BTreeMap<String, usize>,
 }
 impl Engine {
     pub fn new(s: Search) -> Result<Self, String> {
         s.validate()?;
-        let size = (s.bounds.len() * 4).clamp(8, 24);
+        let size = if s.population > 0 {
+            s.population
+        } else {
+            (s.bounds.len() * 4).clamp(8, 24)
+        };
         let grid = s
             .bounds
             .iter()
             .fold(1usize, |n, b| n.saturating_mul(Self::grid_levels(b)));
-        let total = if s.bounds.is_empty() {
+        let total = if s.bounds.is_empty() && !s.evolutionary() {
             1
         } else if s.algorithm == "grid" {
             s.budget.min(grid)
@@ -395,6 +584,11 @@ impl Engine {
             done: 0,
             total,
             all: vec![],
+            frontier: vec![],
+            niches: BTreeMap::new(),
+            feasible: 0,
+            best: None,
+            best_fitness: None,
             history: vec![],
             rejections: BTreeMap::new(),
         })
@@ -434,7 +628,7 @@ impl Engine {
                     dice /= n;
                     b.min + (b.max - b.min) * d as f64 / (n - 1).max(1) as f64
                 } else if id == 0 {
-                    current_value(&self.search.config, &b.key)
+                    current_value(&self.search, &b.key)
                 } else if diff {
                     if force == k || self.rng.next() < 0.85 {
                         self.pop[donors[0]].trial.values[k]
@@ -450,7 +644,52 @@ impl Engine {
                 let x = x.clamp(b.min, b.max);
                 values.push(if integer(&b.key) { x.round() } else { x })
             }
-            out.push(Trial { id, values })
+            let mut genome = None;
+            if self.search.evolutionary() {
+                let refine = !self.all.is_empty()
+                    && id >= self.total.saturating_sub((self.total / 8).min(self.size));
+                let parent = if refine {
+                    self.all.get(((id / 2) % 3).min(self.all.len() - 1))
+                } else if self.search.algorithm == "map_elites" && !self.niches.is_empty() {
+                    self.niches.values().nth(self.rng.index(self.niches.len()))
+                } else if self.pop.is_empty() {
+                    None
+                } else {
+                    let a = &self.pop[self.rng.index(self.pop.len())];
+                    let b = &self.pop[self.rng.index(self.pop.len())];
+                    Some(if a.fitness > b.fitness { a } else { b })
+                };
+                if refine {
+                    if let Some(p) = parent {
+                        values = p.trial.values.clone();
+                        if !values.is_empty() {
+                            let k = (id / 2) % values.len();
+                            let b = &self.search.bounds[k];
+                            let delta =
+                                (b.max - b.min) * 0.025 * if id % 2 == 0 { 1. } else { -1. };
+                            let x = (values[k] + delta).clamp(b.min, b.max);
+                            values[k] = if integer(&b.key) { x.round() } else { x }
+                        }
+                    }
+                }
+                let base = parent
+                    .and_then(|p| p.config.as_ref())
+                    .unwrap_or(&self.search.config);
+                let mate = if self.pop.is_empty() {
+                    None
+                } else {
+                    self.pop[self.rng.index(self.pop.len())].config.as_ref()
+                };
+                genome = Some(crate::evolution::offspring(
+                    &self.search,
+                    base,
+                    mate,
+                    &mut self.rng,
+                    id,
+                    refine,
+                ));
+            }
+            out.push(Trial { id, values, genome })
         }
         out
     }
@@ -465,10 +704,59 @@ impl Engine {
         {
             return Err("Out-of-order generation".into());
         }
+        let selected = if self.search.algorithm == "nsga2" {
+            Some(crate::evolution::select(
+                self.pop.iter().chain(batch.iter()).cloned().collect(),
+                self.size,
+            ))
+        } else {
+            None
+        };
         for (j, p) in batch.into_iter().enumerate() {
             self.done += 1;
+            self.best_fitness = Some(self.best_fitness.map_or(p.fitness, |v| v.max(p.fitness)));
             if p.result.is_some() {
-                self.all.push(p.clone())
+                let r = p.result.as_ref().unwrap();
+                self.feasible += 1;
+                self.best = Some(self.best.unwrap_or(0.).max(r.wh_kg));
+                let key = niche(r);
+                if self
+                    .niches
+                    .get(&key)
+                    .map_or(true, |old| old.result.as_ref().unwrap().wh_kg < r.wh_kg)
+                {
+                    self.niches.insert(key, p.clone());
+                }
+                let f = FrontierPoint {
+                    config: p.config.clone().unwrap(),
+                    crushing_ratio: r.crushing_ratio,
+                    k: r.k,
+                    id: p.trial.id,
+                    wh_kg: r.wh_kg,
+                    energy_kwh: r.energy_kwh,
+                    mass_kg: r.mass_kg,
+                    stray_mt: r.stray_mt,
+                    values: p.trial.values.clone(),
+                };
+                let dominates = |a: &FrontierPoint, b: &FrontierPoint| {
+                    a.wh_kg >= b.wh_kg
+                        && a.energy_kwh >= b.energy_kwh
+                        && a.mass_kg <= b.mass_kg
+                        && a.stray_mt <= b.stray_mt
+                };
+                if !self.frontier.iter().any(|a| dominates(a, &f)) {
+                    self.frontier.retain(|a| !dominates(&f, a));
+                    self.frontier.push(f)
+                }
+                if !self.all.iter().any(|s| s.config == p.config) {
+                    self.all.push(p.clone());
+                    self.all.sort_by(|a, b| {
+                        b.fitness
+                            .total_cmp(&a.fitness)
+                            .then(a.trial.id.cmp(&b.trial.id))
+                    });
+                    self.all.truncate(8);
+                }
             } else {
                 *self
                     .rejections
@@ -482,14 +770,19 @@ impl Engine {
             }
             self.history.push(self.progress());
         }
+        if let Some(pop) = selected {
+            self.pop = pop
+        }
         Ok(self.progress())
     }
     pub fn progress(&self) -> Progress {
         Progress {
             evaluated: self.done,
             total: self.total,
-            feasible: self.all.len(),
-            best: self.all.iter().map(|p| p.fitness).reduce(f64::max),
+            feasible: self.feasible,
+            best: self.best,
+            best_fitness: self.best_fitness,
+            coverage: self.niches.len(),
         }
     }
     pub fn report(&self, cancelled: bool) -> Report {
@@ -500,43 +793,41 @@ impl Engine {
                 .then(a.trial.id.cmp(&b.trial.id))
         });
         let mut candidates = vec![];
-        let mut frontier: Vec<FrontierPoint> = vec![];
+        let frontier = self.frontier.clone();
         for s in sorted {
             let r = s.result.as_ref().unwrap();
             if candidates.len() < 8
                 && !candidates
                     .iter()
-                    .any(|c: &Candidate| c.values == s.trial.values)
+                    .any(|c: &Candidate| Some(&c.config) == s.config.as_ref())
             {
                 candidates.push(Candidate {
                     id: s.trial.id,
-                    config: self.search.configure(&s.trial).unwrap(),
+                    config: s.config.clone().unwrap(),
                     result: r.clone(),
                     values: s.trial.values.clone(),
                 })
             }
-            let f = FrontierPoint {
-                id: s.trial.id,
-                wh_kg: r.wh_kg,
-                energy_kwh: r.energy_kwh,
-                mass_kg: r.mass_kg,
-                stray_mt: r.stray_mt,
-                values: s.trial.values.clone(),
-            };
-            let dominates = |a: &FrontierPoint, b: &FrontierPoint| {
-                a.wh_kg >= b.wh_kg
-                    && a.energy_kwh >= b.energy_kwh
-                    && a.mass_kg <= b.mass_kg
-                    && a.stray_mt <= b.stray_mt
-            };
-            if !frontier.iter().any(|a| dominates(a, &f)) {
-                frontier.retain(|a| !dominates(&f, a));
-                frontier.push(f)
-            }
         }
+        let archive = self
+            .niches
+            .iter()
+            .map(|(&(x, y), p)| Niche {
+                x,
+                y,
+                candidate: Candidate {
+                    id: p.trial.id,
+                    values: p.trial.values.clone(),
+                    config: p.config.clone().unwrap(),
+                    result: p.result.clone().unwrap(),
+                },
+            })
+            .collect();
         Report {
+            model_version: env!("CARGO_PKG_VERSION").into(),
+            archive,
             evaluated: self.done,
-            feasible: self.all.len(),
+            feasible: self.feasible,
             cancelled,
             candidates,
             frontier,

@@ -1,7 +1,7 @@
 // Exercise the production React bundle without a display or listening socket.
 // The test provides DOM primitives and a real CPU canvas. Compiled Web Workers
 // execute the packaged Rust Wasm in independent JavaScript contexts.
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile, access } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import vm from "node:vm";
 import assert from "node:assert/strict";
@@ -140,7 +140,20 @@ const until = async (f, why) => {
     if (result) return result;
     await new Promise((ok) => setTimeout(ok, 20));
   }
-  throw Error("Timed out: " + why + "; " + errors.join(" "));
+  throw Error(
+    "Timed out: " +
+      why +
+      " " +
+      [
+        ...doc.querySelectorAll(
+          ".toast,.alert,.run-summary,.run-progress,.error-message",
+        ),
+      ]
+        .map((e) => e.textContent)
+        .join(" | ") +
+      " " +
+      errors.join(" "),
+  );
 };
 const setNumber = async (label, value) => {
   const entry = [...doc.querySelectorAll("label")].find(
@@ -162,7 +175,12 @@ const button = (text) =>
     (b) => b.textContent.trim() === text,
   );
 const click = async (text) => {
-  (await until(() => button(text), text)).click();
+  (
+    await until(() => {
+      const b = button(text);
+      return b && !b.disabled ? b : null;
+    }, text)
+  ).click();
   await new Promise((r) => setTimeout(r, 20));
 };
 await until(
@@ -208,6 +226,19 @@ assert.ok(
 doc.querySelector('[aria-label="Reset camera"]').click();
 await click("Section");
 assert.ok(doc.querySelector(".flat-canvas"));
+const sectionPixels = canvasMap
+  .get(doc.querySelector(".flat-canvas"))
+  .toBuffer("image/png");
+await click("Lorentz force vectors");
+assert.ok(
+  !sectionPixels.equals(
+    canvasMap.get(doc.querySelector(".flat-canvas")).toBuffer("image/png"),
+  ),
+  "Section force arrows change the drawing",
+);
+await click("3D model");
+assert.ok(doc.querySelector(".force-key"));
+await click("Lorentz force vectors");
 await click("Field map");
 assert.ok(doc.querySelector(".heat-key"));
 await click("Export");
@@ -247,6 +278,24 @@ assert.ok(doc.querySelector("textarea"));
 await setNumber("Density", 8200);
 await click("Save material");
 assert.match(doc.body.textContent, /User edited/);
+await click("Create custom material");
+assert.ok(doc.querySelector("dialog").textContent.includes("Material ID"));
+await click("Save material");
+assert.ok(
+  doc.querySelector(".material-detail h2").textContent.includes("(custom)"),
+);
+assert.ok(
+  JSON.parse(
+    win.localStorage.getItem("fluxlab-v1-catalog"),
+  ).superconductors.some((m) => m.id === "custom-1"),
+);
+await click("Reset catalog");
+await click("Restore catalog");
+assert.ok(
+  !JSON.parse(
+    win.localStorage.getItem("fluxlab-v1-catalog"),
+  ).superconductors.some((m) => m.id === "custom-1"),
+);
 await click("Validation");
 await until(
   () => doc.querySelectorAll("tbody tr").length >= 10,
@@ -272,8 +321,55 @@ await until(
   () => !button("Run optimization")?.disabled,
   "editable candidate loaded",
 );
+await click("Pareto frontier");
+assert.ok(doc.querySelector('[aria-label="Pareto frontier scatter plot"]'));
+await click("Inspect");
+await until(() => doc.querySelector("dialog .numeric"), "pareto quantities");
+doc.querySelector('[aria-label="Close dialog"]').click();
+await click("Load");
+await click("Architecture grid");
+const occupied = doc.querySelector("button[aria-label^='Load niche']");
+assert.ok(occupied);
+occupied.click();
+await until(
+  () => !button("Run optimization")?.disabled,
+  "grid occupant loaded",
+);
+await click("Geometry");
+await click("Convert to Freeform");
+await until(
+  () =>
+    doc.querySelector("dialog")?.textContent.includes("Freeform architecture"),
+  "freeform conversion",
+);
+const before = JSON.parse(
+  win.localStorage.getItem("fluxlab-v1-settings"),
+).config;
+assert.equal(before.family, "freeform");
+await click("Duplicate");
+assert.equal(
+  JSON.parse(win.localStorage.getItem("fluxlab-v1-settings")).config.count,
+  before.count + 1,
+);
+await setNumber("Band prestress", 1);
+await click("Move up");
+await click("Delete coil");
+await click("Done");
+await until(
+  () => !button("Run optimization")?.disabled,
+  "edited freeform evaluation",
+);
 doc.querySelector('[aria-label="Configure optimization"]').click();
 await until(() => doc.querySelector("dialog[open]"), "search settings");
+const method = [...doc.querySelectorAll("label")]
+  .find((l) => l.textContent.startsWith("Search method"))
+  .querySelector("select");
+method.value = "ga";
+method.dispatchEvent(new win.Event("change", { bubbles: true }));
+await until(
+  () => doc.querySelector("dialog").textContent.includes("Architecture limits"),
+  "topology settings",
+);
 await setNumber("Evaluation budget", 256);
 await click("Save settings");
 await click("Run optimization");
@@ -283,9 +379,50 @@ await until(
   "cancellation archive",
 );
 await click("Docs");
+const hasRelease = await access(join(base, "downloads/fluxlab-smes.zip")).then(
+  () => true,
+  () => false,
+);
+if (hasRelease) {
+  const releaseLink = await until(
+    () => doc.querySelector('a[download="fluxlab-smes.zip"]'),
+    "release download",
+  );
+  const releaseResponse = await localFetch(releaseLink.href);
+  assert.ok(releaseResponse.ok);
+  assert.equal(
+    Buffer.from(await releaseResponse.arrayBuffer()).readUInt32LE(0),
+    0x04034b50,
+    "Download contains a ZIP file",
+  );
+} else
+  assert.equal(
+    doc.querySelector('a[download="fluxlab-smes.zip"]'),
+    null,
+    "Offline bundle omits recursive download",
+  );
 assert.ok(doc.querySelector(".doc-downloads"));
 for (const link of doc.querySelectorAll(".doc-downloads a"))
   assert.ok((await localFetch(link.href)).ok);
+doc.querySelector('[aria-label="Close dialog"]').click();
+await click("Geometry");
+const family = [...doc.querySelectorAll("label")]
+  .find((l) => l.textContent.startsWith("Coil configuration"))
+  .querySelector("select");
+family.value = "helical";
+family.dispatchEvent(new win.Event("change", { bubbles: true }));
+await until(
+  () =>
+    doc.querySelector(".context-strip")?.textContent.includes("Helical torus"),
+  "helical solver and field map",
+);
+await click("3D model");
+assert.ok(doc.querySelector(".scene-surface canvas"));
+await click("Section");
+assert.ok(doc.querySelector(".view-notice"));
+await click("Lorentz force vectors");
+assert.ok(doc.querySelector(".force-key"));
+await click("3D model");
 assert.deepEqual(errors, []);
 console.log(
   "Production UI passed: assembly, field and section views, export, material editing, constraints, validation, Wasm optimization and candidate inspection.",

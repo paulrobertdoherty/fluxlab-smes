@@ -33,6 +33,12 @@ export type Material = {
   [key: string]: unknown;
 };
 export type Pose = {
+  height?: number | null;
+  band?: number | null;
+  former?: number | null;
+  prestress_mpa?: number | null;
+  reinforcement?: Material | null;
+  support?: Material | null;
   x: number;
   y: number;
   z: number;
@@ -53,6 +59,10 @@ export type Limits = {
   probe_radius: number;
 };
 export type Config = {
+  mirror_z: boolean;
+  mirror_reverse: boolean;
+  plate_thickness: number;
+  pitch_number: number;
   family: string;
   count: number;
   radius: number;
@@ -77,6 +87,11 @@ export type Config = {
   poses: Pose[];
 };
 export type Pack = {
+  band: number;
+  former: number;
+  helix: Vec | null;
+  reinforcement: Material;
+  support: Material;
   center: Vec;
   axis: Vec;
   radius: number;
@@ -86,6 +101,11 @@ export type Pack = {
   current: number;
 };
 export type Load = {
+  axial_tension_n: number;
+  axial_compression_n: number;
+  buckling_utilization: number;
+  compression_utilization: number;
+  force_balance_index: number;
   outward_n: number;
   inward_n: number;
   axial_n: number;
@@ -100,6 +120,25 @@ export type Load = {
   torque_nm: Vec;
 };
 export type Metrics = {
+  crushing_ratio: number;
+  tension_virial_j: number;
+  compression_virial_j: number;
+  force_balance_index: number;
+  violation_score: number;
+  major_radial_force_n: number;
+  structures: {
+    link: [Vec, Vec] | null;
+    coil: number | null;
+    kind: string;
+    inner: number;
+    outer: number;
+    z: number;
+    height: number;
+    mass: number;
+    stress_pa: number;
+  }[];
+  force_samples: { coil: number; position: Vec; force: Vec; inward: boolean }[];
+  paths: Vec[][];
   energy_j: number;
   energy_kwh: number;
   wh_kg: number;
@@ -131,6 +170,7 @@ export type Metrics = {
   level: number;
 };
 export type FieldMap = {
+  lines: Vec[][];
   extent: number;
   n: number;
   vectors: [number, number][];
@@ -139,6 +179,15 @@ export type FieldMap = {
 };
 export type Bound = { key: string; min: number; max: number; steps: number };
 export type Search = {
+  topology: {
+    min_coils: number;
+    max_coils: number;
+    radial_limit: number;
+    axial_limit: number;
+    auto_size: boolean;
+  };
+  goal: string;
+  population: number;
   config: Config;
   bounds: Bound[];
   budget: number;
@@ -147,6 +196,8 @@ export type Search = {
   materials?: Material[];
 };
 export type Progress = {
+  coverage?: number;
+  best_fitness?: number | null;
   evaluated: number;
   total: number;
   feasible: number;
@@ -159,6 +210,9 @@ export type Candidate = {
   values: number[];
 };
 export type Frontier = {
+  config: Config;
+  crushing_ratio: number;
+  k: number | null;
   id: number;
   wh_kg: number;
   energy_kwh: number;
@@ -167,6 +221,8 @@ export type Frontier = {
   values: number[];
 };
 export type Report = {
+  model_version: string;
+  archive: { x: number; y: number; candidate: Candidate }[];
   evaluated: number;
   feasible: number;
   cancelled: boolean;
@@ -190,6 +246,8 @@ export const familyNames: Record<string, string> = {
   concentric: "Concentric solenoids",
   opposing: "Opposing-current coils",
   toroidal: "Toroidal coil array",
+  freeform: "Freeform assembly",
+  helical: "Helical torus",
 };
 export const connectionNames: Record<string, string> = {
   series: "Series",

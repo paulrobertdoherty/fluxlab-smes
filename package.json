@@ -1,10 +1,11 @@
 {
   "name": "fluxlab-smes",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && vite build",
+    "bundle": "python3 scripts/package-release.py",
     "example": "cargo run --release -- example",
     "dev:web": "vite --host 0.0.0.0",
     "prebuild": "node scripts/prepare-web.mjs",

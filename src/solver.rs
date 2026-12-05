@@ -6,6 +6,15 @@ pub use crate::mechanics::{mass_budget, Loads, Mass};
 use crate::mechanics::{BandFormer, BodyLoad, StructuralModel};
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct ResultSet {
+    pub tension_virial_j: f64,
+    pub compression_virial_j: f64,
+    pub crushing_ratio: f64,
+    pub force_balance_index: f64,
+    pub violation_score: f64,
+    pub major_radial_force_n: f64,
+    pub structures: Vec<crate::mechanics::Structure>,
+    pub force_samples: Vec<ForceSample>,
+    pub paths: Vec<Vec<V3>>,
     pub energy_j: f64,
     pub energy_kwh: f64,
     pub wh_kg: f64,
@@ -35,6 +44,13 @@ pub struct ResultSet {
     pub mechanical_supported: bool,
     pub violations: Vec<String>,
     pub level: usize,
+}
+#[derive(Clone, Serialize, Deserialize, Debug)]
+pub struct ForceSample {
+    pub coil: usize,
+    pub position: V3,
+    pub force: V3,
+    pub inward: bool,
 }
 fn interval(grid: &[f64], x: f64) -> (usize, f64) {
     let i = grid
@@ -85,7 +101,15 @@ pub fn envelope(packs: &[Pack], c: &Config) -> (f64, f64, f64) {
     let mut hi = f64::NEG_INFINITY;
     let mut sphere: f64 = 0.;
     for p in packs {
-        let ro = p.outer() + c.band;
+        if let Some([r, _, _]) = p.helix {
+            let a = p.radius + p.height.hypot(p.build) / 2. + p.band.max(p.former);
+            rmax = rmax.max(r + a);
+            hi = hi.max(a);
+            lo = lo.min(-a);
+            sphere = sphere.max(r + a);
+            continue;
+        }
+        let ro = p.outer() + p.band;
         let axial = p.height / 2.;
         let zproj = axial * p.axis[2].abs() + ro * (1. - p.axis[2] * p.axis[2]).max(0.).sqrt();
         rmax = rmax.max(
@@ -100,6 +124,21 @@ pub fn envelope(packs: &[Pack], c: &Config) -> (f64, f64, f64) {
         } else {
             norm(p.center) + ro.hypot(axial)
         });
+    }
+    for part in crate::mechanics::structures(c, packs) {
+        if let Some(ends) = part.link {
+            for end in ends {
+                rmax = rmax.max(end[0].hypot(end[1]) + part.outer);
+                hi = hi.max(end[2] + part.outer);
+                lo = lo.min(end[2] - part.outer);
+                sphere = sphere.max(norm(end) + part.outer);
+            }
+            continue;
+        }
+        hi = hi.max(part.z + part.height / 2.);
+        lo = lo.min(part.z - part.height / 2.);
+        rmax = rmax.max(part.outer);
+        sphere = sphere.max(part.outer.hypot(part.z.abs() + part.height / 2.))
     }
     (2. * rmax, hi - lo, sphere)
 }
@@ -163,6 +202,50 @@ pub fn evaluate_with(
     let mut loads = vec![Loads::default(); packs.len()];
     let mut samples: Vec<Vec<(f64, f64)>> = vec![vec![]; packs.len()];
     let mut body_loads = Vec::with_capacity(mesh.cells.len());
+    let mut major_radial_force_n = 0.;
+    for seg in &mesh.segments {
+        let p = &packs[seg.coil];
+        let l = &mut loads[seg.coil];
+        let b = mesh.field_at(seg.mid);
+        let rho = seg.mid[0].hypot(seg.mid[1]);
+        let er = [seg.mid[0] / rho, seg.mid[1] / rho, 0.];
+        let minor = sub(seg.mid, scale(er, c.major_radius));
+        let normal = scale(minor, 1. / norm(minor));
+        let f = scale(cross(seg.dl, b), seg.amp);
+        let fa = dot(f, normal);
+        let fr = dot(f, er);
+        major_radial_force_n += fr;
+        l.outward_n += fa.max(0.);
+        l.inward_n += (-fa).max(0.);
+        l.axial_n += f[2];
+        l.circumferential_n += dot(f, [-er[1], er[0], 0.]);
+        l.net_force_n = add(l.net_force_n, f);
+        l.torque_nm = add(l.torque_nm, cross(seg.mid, f));
+        // A uniform circular bundle adds a finite surface self-field estimate.
+        let peak = norm(b) + MU0 * seg.amp.abs() / (TAU * (p.build * p.height / PI).sqrt());
+        l.peak_t = l.peak_t.max(peak);
+        // Helical tape clocking is unspecified. Check the least favorable
+        // field orientation, including every measured angle interpolation knot.
+        samples[seg.coil].push((peak, 0.));
+        samples[seg.coil].push((0., peak));
+        if let Some(curve) = &c.sc.curve {
+            for angle in &curve.angles {
+                let (sa, ca) = angle.to_radians().sin_cos();
+                samples[seg.coil].push((peak * ca, peak * sa));
+            }
+        }
+        body_loads.push(BodyLoad {
+            coil: seg.coil,
+            position: seg.mid,
+            force: f,
+            radius: p.radius,
+            radial_unit: normal,
+            radial_n: fa,
+            axial_n: f[2],
+            axial_coordinate: seg.mid[2],
+            volume_m3: norm(seg.dl) * p.build * p.height,
+        });
+    }
     for s in &mesh.cells {
         let fields = mesh.cell_fields(s);
         let weight = TAU * s.r * s.amp / fields.len() as f64;
@@ -174,13 +257,13 @@ pub fn evaluate_with(
             let l = &mut loads[s.owner];
             l.outward_n += fr.max(0.);
             l.inward_n += (-fr).max(0.);
-            l.axial_n += fz;
+            l.axial_n += if mesh.coaxial { fz * s.axis[2] } else { fz };
             l.peak_t = l.peak_t.max(br.hypot(bz.hypot(bt)));
             let phi = TAU * angle as f64 / n as f64;
             let radial = add(scale(u, phi.cos()), scale(v, phi.sin()));
             let position = add(s.center, scale(radial, s.r));
             if mesh.coaxial {
-                l.net_force_n[2] += fz
+                l.net_force_n[2] += fz * s.axis[2]
             } else {
                 let force = add(scale(radial, fr), scale(s.axis, fz));
                 let arm = sub(add(s.center, scale(radial, s.r)), packs[s.owner].center);
@@ -188,13 +271,14 @@ pub fn evaluate_with(
                 l.torque_nm = add(l.torque_nm, cross(arm, force));
             }
             body_loads.push(BodyLoad {
+                force: add(scale(radial, fr), scale(s.axis, fz)),
                 coil: s.owner,
                 position,
                 radius: s.r,
                 axial_coordinate: s.center[2],
                 radial_unit: radial,
                 radial_n: fr,
-                axial_n: fz,
+                axial_n: if mesh.coaxial { fz * s.axis[2] } else { fz },
                 volume_m3: TAU * s.r * s.area / n as f64,
             });
             samples[s.owner].push((br, bz.hypot(bt)))
@@ -282,7 +366,7 @@ pub fn evaluate_with(
         }
     }
     let residual = (virial / energy - 1.).abs();
-    if mesh.coaxial && residual > 0.12 {
+    if mechanical && residual > 0.12 {
         note(&mut failures, "Virial residual exceeds 12%")
     }
     let field = if integrate {
@@ -296,7 +380,10 @@ pub fn evaluate_with(
     }
     let r = &c.reinforcement;
     let s = &c.support;
-    let homogeneous = r == s
+    let homogeneous = packs
+        .iter()
+        .all(|p| p.support == *s && p.reinforcement == *r)
+        && r == s
         && (r.transverse_young / r.young - 1.).abs() < 1e-8
         && (r.transverse_tensile / r.tensile - 1.).abs() < 1e-8;
     let k = if homogeneous {
@@ -304,10 +391,105 @@ pub fn evaluate_with(
     } else {
         None
     };
-    let index = energy
-        / (mass.reinforcement / r.density * r.tensile / c.safety
-            + mass.supports / s.density * s.compressive.min(s.transverse_compressive) / c.safety);
+    let mut capacity = 0.;
+    for p in &packs {
+        let rr = &p.reinforcement;
+        let ss = &p.support;
+        let vb = if p.helix.is_some() {
+            4. * PI * PI * c.major_radius * p.radius * p.band / packs.len() as f64
+        } else {
+            PI * ((p.outer() + p.band).powi(2) - p.outer().powi(2)) * p.height
+        };
+        capacity += vb * rr.tensile;
+        if !p.coaxial() {
+            let vf = if p.helix.is_some() {
+                4. * PI * PI * c.major_radius * p.radius * p.former / packs.len() as f64
+            } else {
+                PI * (p.radius.powi(2) - (p.radius - p.former).powi(2)) * p.height
+            };
+            capacity += vf * ss.compressive.min(ss.transverse_compressive)
+        }
+    }
+    for part in &mechanical_result.structures {
+        let mat = if part.kind == "sleeve" || part.kind == "bridge" {
+            &packs
+                .iter()
+                .filter(|p| (p.radius - part.outer).abs() < 1e-9)
+                .min_by(|a, b| {
+                    (a.center[2] - part.z)
+                        .abs()
+                        .total_cmp(&(b.center[2] - part.z).abs())
+                })
+                .unwrap()
+                .support
+        } else {
+            s
+        };
+        capacity += part.mass / mat.density * mat.compressive.min(mat.transverse_compressive)
+    }
+    let index = energy * c.safety / capacity;
+    let crushing_ratio = -mechanical_result.compression / energy;
+    let force_balance_index = loads
+        .iter()
+        .map(|l| l.force_balance_index)
+        .fold(0., f64::max);
+    let mut violation_score = (-margin).max(0.)
+        + (residual / 0.12 - 1.).max(0.)
+        + field_residual.map_or(0., |v| (v / 0.10 - 1.).max(0.));
+    for l in &loads {
+        violation_score += (l.utilization.max(l.compression_utilization) - 1.).max(0.)
+            + (l.buckling_utilization - 1.).max(0.)
+            + (l.strain / c.sc.strain_limit - 1.).max(0.)
+    }
+    for (value, limit) in [
+        (total, c.limits.mass),
+        (diameter, c.limits.diameter),
+        (height, c.limits.height),
+        (stray, c.limits.stray_mt),
+    ] {
+        if let Some(x) = limit {
+            violation_score += ((value - x) / x.max(1e-12)).max(0.)
+        }
+    }
+    if let Some(x) = c.limits.min_kwh {
+        violation_score += ((x - kwh) / x.max(1e-12)).max(0.)
+    }
+    if !failures.is_empty() {
+        violation_score = violation_score.max(1e-9)
+    }
+    let mut force_samples = vec![];
+    for i in 0..packs.len() {
+        let group: Vec<_> = body_loads.iter().filter(|b| b.coil == i).collect();
+        for b in group.iter().step_by(group.len().div_ceil(24).max(1)) {
+            force_samples.push(ForceSample {
+                coil: i,
+                position: b.position,
+                force: b.force,
+                inward: b.radial_n < 0. || b.axial_n.abs() > b.radial_n.abs(),
+            })
+        }
+    }
+    let paths = packs
+        .iter()
+        .filter_map(|p| {
+            p.helix.map(|v| {
+                let n = 48 * v[1] as usize;
+                (0..=n)
+                    .map(|i| p.point(TAU * i as f64 / n as f64))
+                    .collect()
+            })
+        })
+        .collect();
     Ok(ResultSet {
+        tension_virial_j: mechanical_result.tension,
+        compression_virial_j: mechanical_result.compression,
+        crushing_ratio,
+        force_balance_index,
+        violation_score,
+        major_radial_force_n,
+        structures: mechanical_result.structures,
+        force_samples,
+        paths,
         energy_j: energy,
         energy_kwh: kwh,
         wh_kg: energy / (3600. * total),
@@ -332,7 +514,7 @@ pub fn evaluate_with(
         matrix,
         packs,
         loads,
-        mesh_cells: mesh.cells.len(),
+        mesh_cells: mesh.cells.len() + mesh.segments.len(),
         feasible: failures.is_empty(),
         mechanical_supported: mechanical,
         violations: failures,
@@ -342,6 +524,7 @@ pub fn evaluate_with(
 
 #[derive(Serialize)]
 pub struct FieldMap {
+    pub lines: Vec<Vec<V3>>,
     pub extent: f64,
     pub n: usize,
     pub vectors: Vec<[f64; 2]>,
@@ -378,7 +561,50 @@ pub fn field_map(c: &Config, n: usize) -> Result<FieldMap, String> {
             vectors.push([b[0], b[2]])
         }
     }
+    let mut lines = vec![];
+    for p in &packs {
+        let (u, _) = basis(p.axis);
+        for f in [0.63, 0.91, 1.12] {
+            let seed = if p.helix.is_some() {
+                add(p.point(0.), [p.build * f, 0., 0.])
+            } else {
+                add(p.center, scale(u, p.radius * f))
+            };
+            let step = p.radius.min(c.major_radius) * 0.045;
+            let mut line = vec![];
+            for sign in [-1., 1.] {
+                let mut pos = seed;
+                let mut side = vec![];
+                for j in 0..180 {
+                    let b = mesh.field_at(pos);
+                    let mag = norm(b);
+                    if mag < 1e-12 {
+                        break;
+                    }
+                    let mid = add(pos, scale(b, sign * step / 2. / mag));
+                    let v = mesh.field_at(mid);
+                    pos = add(pos, scale(v, sign * step / norm(v).max(1e-20)));
+                    if norm(pos) > 2.3 * extent {
+                        break;
+                    }
+                    side.push(pos);
+                    if j > 12 && norm(sub(seed, pos)) < step {
+                        break;
+                    }
+                }
+                if sign < 0. {
+                    side.reverse();
+                    line.extend(side);
+                    line.push(seed)
+                } else {
+                    line.extend(side)
+                }
+            }
+            lines.push(line)
+        }
+    }
     Ok(FieldMap {
+        lines,
         extent,
         n,
         vectors,
@@ -389,19 +615,45 @@ pub fn field_map(c: &Config, n: usize) -> Result<FieldMap, String> {
 
 /// Normal production entry point shared by the API, Wasm and candidate verifier.
 pub fn verified_evaluation(c: &Config) -> Result<ResultSet, String> {
+    let packs = geometry(c)?;
+    let coarse = evaluate(c, screening_level(&packs), false)?;
+    verify_after_screen(c, coarse.energy_j)
+}
+pub(crate) fn screening_level(packs: &[Pack]) -> usize {
+    if packs.iter().any(|p| p.current * p.axis[2] < 0.) {
+        3
+    } else {
+        2
+    }
+}
+pub(crate) fn verify_after_screen(c: &Config, coarse_energy: f64) -> Result<ResultSet, String> {
     let fine = evaluate(c, 5, true)?;
-    if fine.mechanical_supported
-        && (fine.current_margin < 0.15
-            || fine.loads.iter().any(|l| l.utilization > 0.85)
-            || fine.strain > 0.85 * c.sc.strain_limit)
+    let check_energy = (fine.energy_j / coarse_energy - 1.).abs() > 0.08;
+    if check_energy
+        || fine.mechanical_supported
+            && (fine.current_margin < 0.15
+                || fine
+                    .loads
+                    .iter()
+                    .any(|l| l.utilization > 0.85 || l.buckling_utilization > 0.85)
+                || fine.strain > 0.85 * c.sc.strain_limit)
     {
         let mut resolved = evaluate(c, 7, true)?;
-        if (resolved.peak_t / fine.peak_t - 1.).abs() > 0.08 {
-            note(
-                &mut resolved.violations,
+        for (delta, label) in [
+            (
+                (resolved.peak_t / fine.peak_t - 1.).abs(),
                 "Peak winding field is mesh sensitive",
-            );
-            resolved.feasible = false;
+            ),
+            (
+                (resolved.energy_j / fine.energy_j - 1.).abs(),
+                "Mesh-sensitive energy",
+            ),
+        ] {
+            if delta > 0.08 {
+                note(&mut resolved.violations, label);
+                resolved.feasible = false;
+                resolved.violation_score += delta / 0.08 - 1.;
+            }
         }
         return Ok(resolved);
     }

@@ -97,14 +97,46 @@ pub struct Cell {
     pub area: f64,
     pub dz: f64,
 }
+pub struct Segment {
+    pub coil: usize,
+    pub mid: V3,
+    pub dl: V3,
+    direction: V3,
+    length: f64,
+    pub core: f64,
+    pub turns: f64,
+    pub amp: f64,
+}
 pub struct Mesh {
+    pub segments: Vec<Segment>,
     pub cells: Vec<Cell>,
     pub coaxial: bool,
 }
 impl Mesh {
     pub fn new(packs: &[Pack], level: usize) -> Self {
         let mut cells = Vec::new();
+        let mut segments = vec![];
         for (owner, p) in packs.iter().enumerate() {
+            if let Some([_, pitch, _]) = p.helix {
+                let n = (12 + level * 6) * pitch as usize;
+                for i in 0..n {
+                    let a = p.point(TAU * i as f64 / n as f64);
+                    let b = p.point(TAU * (i + 1) as f64 / n as f64);
+                    let dl = sub(b, a);
+                    let length = norm(dl);
+                    segments.push(Segment {
+                        coil: owner,
+                        mid: scale(add(a, b), 0.5),
+                        dl,
+                        direction: scale(dl, 1. / length),
+                        length,
+                        core: 0.2235 * (p.build + p.height),
+                        turns: p.turns as f64,
+                        amp: p.current * p.turns as f64,
+                    });
+                }
+                continue;
+            }
             let aspect = (p.build / p.height).sqrt();
             let nr = (level as f64 * aspect)
                 .round()
@@ -137,18 +169,35 @@ impl Mesh {
         Self {
             coaxial: packs.iter().all(Pack::coaxial),
             cells,
+            segments,
         }
     }
     pub fn field_rz(&self, r: f64, z: f64) -> (f64, f64) {
         let (mut br, mut bz) = (0., 0.);
         for s in &self.cells {
             let (x, y) = loop_field(s.r, r, z - s.center[2], s.core);
-            br += x * s.amp;
-            bz += y * s.amp
+            br += x * s.amp * s.axis[2];
+            bz += y * s.amp * s.axis[2]
         }
         (br, bz)
     }
     pub fn field_at(&self, p: V3) -> V3 {
+        if !self.segments.is_empty() {
+            let mut b = [0.; 3];
+            for seg in &self.segments {
+                let d = sub(p, seg.mid);
+                let len = seg.length;
+                let u = seg.direction;
+                let z = dot(u, d);
+                let perp = sub(d, scale(u, z));
+                let h2 = dot(perp, perp) + seg.core.powi(2);
+                let a = z + len / 2.;
+                let e = z - len / 2.;
+                let w = (a / (a * a + h2).sqrt() - e / (e * e + h2).sqrt()) / h2;
+                b = add(b, scale(cross(u, perp), 1e-7 * seg.amp * w))
+            }
+            return b;
+        }
         if self.coaxial {
             let r = p[0].hypot(p[1]);
             let (br, bz) = self.field_rz(r, p[2]);
@@ -181,13 +230,37 @@ impl Mesh {
     pub fn matrix(&self, packs: &[Pack]) -> Vec<Vec<f64>> {
         let n = packs.len();
         let mut l = vec![vec![0.; n]; n];
+        if !self.segments.is_empty() {
+            for a in &self.segments {
+                for b in &self.segments {
+                    let d = sub(a.mid, b.mid);
+                    let length = b.length;
+                    let u = b.direction;
+                    let z = dot(u, d);
+                    let h = (dot(d, d) - z * z + 0.5 * (a.core * a.core + b.core * b.core))
+                        .max(1e-20)
+                        .sqrt();
+                    let integral =
+                        ((z + length / 2.) / h).asinh() - ((z - length / 2.) / h).asinh();
+                    l[a.coil][b.coil] += 1e-7 * a.turns * b.turns * dot(a.dl, u) * integral;
+                }
+            }
+            for i in 0..n {
+                for j in 0..i {
+                    let m = (l[i][j] + l[j][i]) * 0.5;
+                    l[i][j] = m;
+                    l[j][i] = m
+                }
+            }
+            return l;
+        }
         for (i, a) in self.cells.iter().enumerate() {
             for (j, b) in self.cells[..=i].iter().enumerate() {
                 let core = (0.5 * (a.core * a.core + b.core * b.core)).sqrt();
                 let delta = sub(b.center, a.center);
                 let z = dot(delta, a.axis);
                 let value = if self.coaxial || a.owner == b.owner {
-                    mutual(a.r, b.r, z, core)
+                    mutual(a.r, b.r, z, core) * dot(a.axis, b.axis)
                 } else {
                     skew_mutual(a, b, core)
                 };
@@ -205,7 +278,7 @@ impl Mesh {
     pub fn cell_fields(&self, c: &Cell) -> Vec<(f64, f64, f64)> {
         if self.coaxial {
             let (br, bz) = self.field_rz(c.r, c.center[2]);
-            return vec![(br, 0., bz)];
+            return vec![(br, 0., bz * c.axis[2])];
         }
         let (u, v) = basis(c.axis);
         (0..12)

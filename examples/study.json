@@ -1,5 +1,18 @@
 {
+  "topology": {
+    "min_coils": 1,
+    "max_coils": 16,
+    "radial_limit": 20.0,
+    "axial_limit": 20.0,
+    "auto_size": false
+  },
+  "goal": "wh_kg",
+  "population": 0,
   "config": {
+    "mirror_z": false,
+    "mirror_reverse": false,
+    "pitch_number": 6,
+    "plate_thickness": 0.012,
     "family": "coaxial",
     "count": 3,
     "radius": 0.32,

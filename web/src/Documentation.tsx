@@ -1,5 +1,5 @@
 import { Download, ExternalLink } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Database } from "./types";
 import { Modal, Segments } from "./ui";
 export default function Documentation({
@@ -10,18 +10,48 @@ export default function Documentation({
   close: () => void;
 }) {
   const [tab, setTab] = useState<"model" | "search" | "sources">("model");
+  const [hasRelease, setRelease] = useState(
+    location.hostname.endsWith(".chatgpt.site"),
+  );
+  useEffect(() => {
+    if (location.hostname.endsWith(".chatgpt.site")) return;
+    let active = true;
+    fetch("/downloads/fluxlab-smes.zip", { method: "HEAD" })
+      .then((r) => {
+        if (active)
+          setRelease(
+            r.ok && !r.headers.get("content-type")?.includes("text/html"),
+          );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   return (
     <Modal title="Workbench documentation" close={close} wide>
-      <Segments
-        value={tab}
-        label="Documentation section"
-        change={setTab}
-        items={[
-          { id: "model", label: "Physical model" },
-          { id: "search", label: "Search & scope" },
-          { id: "sources", label: "References" },
-        ]}
-      />
+      <div className="doc-toolbar">
+        <Segments
+          value={tab}
+          label="Documentation section"
+          change={setTab}
+          items={[
+            { id: "model", label: "Physical model" },
+            { id: "search", label: "Search & scope" },
+            { id: "sources", label: "References" },
+          ]}
+        />
+        {hasRelease && (
+          <a
+            className="btn secondary compact"
+            href="/downloads/fluxlab-smes.zip"
+            download="fluxlab-smes.zip"
+          >
+            <Download size={14} />
+            Download Fluxlab ZIP
+          </a>
+        )}
+      </div>
       {tab === "model" ? (
         <div className="prose">
           <h3>Energy and mass accounting</h3>
@@ -33,7 +63,8 @@ export default function Documentation({
             evaluates the circular-loop Biot–Savart field and assembles self and
             mutual inductance, preserving current direction. A separate
             quadrature integrates field energy over the bore, windings and
-            exterior to infinity for coaxial geometries.
+            exterior to infinity. Helical bundles use closed finite-core segment
+            paths at integral poloidal pitch.
           </p>
           <p>
             The mass denominator includes the stabilized conductor,
@@ -47,8 +78,10 @@ export default function Documentation({
             Cellwise J × B drives the membrane band and former model. Axial
             section forces are reconstructed from the signed loads above each
             cross-section. Checks include directional strength, interface shear,
-            shell buckling and strain. An optional band preload adds
-            self-equilibrating compression to the former.
+            shell buckling and strain. An optional band preload adds initial
+            compression to the bonded winding and former. A common annular plate
+            transfers reactions between different bores. The solver includes its
+            mass, bending, shear and bearing.
           </p>
           <p>
             Critical current depends on field, temperature, angle and strain.
@@ -60,8 +93,9 @@ export default function Documentation({
             The integrated stress trace reconstructed from load resultants is
             compared with inductive energy. Homogeneous isotropic structures
             report K = Eρ/(mₛσallow). Mixed structures report a separate
-            capacity-weighted index. Neither quantity is prescribed by the
-            optimizer.
+            capacity-weighted index. The crushing ratio divides the magnitude of
+            the negative force-moment contributions by stored energy. Inspect
+            member stresses and buckling separately.
           </p>
         </div>
       ) : tab === "search" ? (
@@ -69,9 +103,11 @@ export default function Documentation({
           <h3>Reproduce a study</h3>
           <p>
             Open optimization settings using the chevron beside Run
-            optimization. Select variables, bounds, budget and seed. Parameters
-            absent from the variable list remain fixed. The JSON study export
-            can be passed directly to the native Rust command line.
+            optimization. Select variables, bounds, budget and seed. Grid and
+            differential evolution vary the listed parameters. Genetic methods
+            can also change topology and individual coils inside the
+            architecture envelope. The JSON study export can be passed directly
+            to the native Rust command line.
           </p>
           <pre>cargo run --release -- search examples/study.json</pre>
           <h3>Candidate verification</h3>
@@ -81,16 +117,19 @@ export default function Documentation({
             per-variable steps. A coarse electromagnetic screen precedes the
             fine winding mesh, critical-surface, load-path, energy-integral and
             virial checks. The archive keeps the highest feasible energy
-            densities and the nondominated frontier.
+            densities and the nondominated frontier. GA, NSGA-II and MAP-Elites
+            support topology mutation, bounded repair and local refinement. The
+            architecture grid loads the highest-density feasible design
+            discovered in each occupied niche.
           </p>
           <h3>Supported geometry</h3>
           <p>
             Single, coaxial, pancake, concentric and opposing-current solenoids
-            support structural screening. Toroidal arrays and arbitrary
-            supported coil poses have a three-dimensional field and
-            mutual-inductance calculation. Their unsolved load paths exclude
-            them from feasible rankings. Helically force-balanced windings are a
-            documented extension.
+            can seed a freeform assembly with up to 16 physical coils. Toroidal
+            arrays use a bucking cylinder and inter-coil panels. Closed helical
+            bundles use a tributary shell model. Unsupported poses fail
+            structural screening. Local 3D stresses require independent
+            validation.
           </p>
           <h3>Model limitations</h3>
           <p>
@@ -102,9 +141,10 @@ export default function Documentation({
           <h3>Viewport interpretation</h3>
           <p>
             The geometry view shows a sleeve cutaway and representative turns.
-            Field lines trace the interpolated numerical meridional field.
-            Stress colors are section maxima per coil. Use the field map to
-            probe the sampled values.
+            Field lines follow the sampled Rust field around each pack. Force
+            arrows show unit directions. The x–z view projects these 3D overlays
+            onto the physical section. Stress colors are section maxima per
+            coil. Use the field map to probe the sampled values.
           </p>
         </div>
       ) : (

@@ -7,3 +7,5 @@ pub mod solver;
 mod wasm;
 
 pub mod mechanics;
+
+pub mod evolution;

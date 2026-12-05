@@ -1,12 +1,21 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { traces } from "./field";
+import {
+  arrows,
+  axisymmetric,
+  drawArrow,
+  fieldPaths,
+  physicalSurfaces,
+  stressRgb,
+  triangles,
+} from "./viewerGeometry";
 import type { Config, FieldMap, Metrics, Pack } from "./types";
 export type Layers = {
   winding: boolean;
   band: boolean;
   support: boolean;
   lines: boolean;
+  forces: boolean;
 };
 export type Mode = "material" | "tension" | "compression";
 export type ViewActions = {
@@ -135,7 +144,7 @@ export function startScene(
       powerPreference: "low-power",
     });
   } catch {
-    return canvasScene(host, c, r, map, layers, mode, inspect);
+    return canvasScene(host, r, map, layers, mode, inspect);
   }
   const scene = new THREE.Scene();
   const env = studio(renderer);
@@ -242,8 +251,9 @@ export function startScene(
     group.add(m);
     selectable.push(m);
   };
-  const formers = new Map<number, { low: number; high: number }>();
+
   for (const [idx, p] of r.packs.entries()) {
+    if (p.helix) continue;
     const group = new THREE.Group();
     group.position.copy(world(p.center));
     group.quaternion.setFromUnitVectors(
@@ -251,23 +261,20 @@ export function startScene(
       world(p.axis),
     );
     scene.add(group);
+    const bandMat =
+      p.reinforcement.id === c.reinforcement.id
+        ? steel
+        : mat(structureColors[p.reinforcement.id] ?? "#93a1ad", 0.72, 0.3);
+    const formerMat =
+      p.support.id === c.support.id
+        ? support
+        : mat(structureColors[p.support.id] ?? "#617b8d", 0.72, 0.35);
     const ro = p.radius + p.build,
       h = p.height;
-    const value =
-      r.loads[idx][mode === "tension" ? "tensile_pa" : "compressive_pa"] /
-      (mode === "tension" ? r.tensile_pa : r.compressive_pa || 1);
     const stress =
       mode === "material"
         ? copper
-        : mat(
-            new THREE.Color().setHSL(
-              (1 - Math.min(1, value)) * 0.54,
-              0.65,
-              0.52,
-            ),
-            0.38,
-            0.4,
-          );
+        : mat("rgb(" + stressRgb(r, idx, mode).join(",") + ")", 0.38, 0.4);
     if (layers.winding) {
       addTo(group, ring(p.radius, ro, h, stress), 0, idx);
       // Representative turn courses are rendered on the outside and on the two
@@ -307,9 +314,9 @@ export function startScene(
         group,
         ring(
           ro,
-          ro + c.band,
+          ro + p.band,
           h * 0.98,
-          mode === "material" ? steel : stress,
+          mode === "material" ? bandMat : stress,
           2.12,
           2.87,
         ),
@@ -321,63 +328,59 @@ export function startScene(
           group,
           ring(
             ro - span * 0.0008,
-            ro + c.band,
+            ro + p.band,
             h * 0.095,
-            mode === "material" ? steel : stress,
+            mode === "material" ? bandMat : stress,
           ),
           sign * h * 0.451,
           idx,
         );
     }
-    if (layers.support) {
-      if (
-        p.axis[2] > 0.999999 &&
-        Math.abs(p.center[0]) + Math.abs(p.center[1]) < 1e-9
-      ) {
-        const v = formers.get(p.radius) ?? { low: Infinity, high: -Infinity };
-        v.low = Math.min(v.low, p.center[2] - h / 2);
-        v.high = Math.max(v.high, p.center[2] + h / 2);
-        formers.set(p.radius, v);
-      } else
-        addTo(group, ring(p.radius - c.former, p.radius, h, support), 0, idx);
-    }
+    if (layers.support && !axisymmetric(p))
+      addTo(group, ring(p.radius - p.former, p.radius, h, formerMat), 0, idx);
   }
-  for (const [rad, f] of formers) {
-    addTo(
-      scene,
-      ring(rad - c.former, rad, f.high - f.low, support),
-      (f.high + f.low) / 2,
-      0,
-    );
+  for (const s of physicalSurfaces(r, layers)) {
+    const m =
+      mode === "material"
+        ? { winding: copper, band: steel, support }[s.layer]
+        : mat(
+            "rgb(" + stressRgb(r, s.idx, mode, s.stress).join(",") + ")",
+            0.35,
+            0.45,
+          );
+    addTo(scene, new THREE.Mesh(s.geometry.rotateX(-Math.PI / 2), m), 0, s.idx);
   }
-  if (
-    layers.lines &&
-    r.packs.every(
-      (p) =>
-        p.axis[2] > 0.99999 &&
-        Math.abs(p.center[0]) + Math.abs(p.center[1]) < 1e-9,
-    )
-  ) {
-    const m = new THREE.LineBasicMaterial({
+  if (layers.lines) {
+    const material = new THREE.LineBasicMaterial({
       color: 0x55d0cb,
       transparent: true,
-      opacity: 0.44,
-      depthWrite: false,
+      opacity: 0.48,
     });
-    mats.push(m);
-    const lines = traces(map, r.packs[0].radius, target.y);
-    for (const angle of [-0.6, Math.PI - 0.6, 0.18, Math.PI + 0.18]) {
-      for (const points of lines) {
-        const geometry = new THREE.BufferGeometry().setFromPoints(
-          points.map(
-            ([x, z]) =>
-              new THREE.Vector3(x * Math.cos(angle), z, x * Math.sin(angle)),
-          ),
-        );
-        scene.add(new THREE.Line(geometry, m));
-      }
-    }
+    mats.push(material);
+    for (const pts of fieldPaths(r, map.lines))
+      scene.add(
+        new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(pts.map(world)),
+          material,
+        ),
+      );
   }
+  if (layers.forces)
+    for (const f of arrows(r)) {
+      const a = world(f.a.toArray()),
+        d = world(f.b.toArray()).sub(a),
+        length = d.length();
+      scene.add(
+        new THREE.ArrowHelper(
+          d.normalize(),
+          a,
+          length,
+          f.inward ? 0xff9877 : 0x84deb5,
+          length * 0.3,
+          length * 0.14,
+        ),
+      );
+    }
   const draw = () => {
     renderer.render(scene, camera);
     const w = host.clientWidth,
@@ -490,7 +493,6 @@ export function startScene(
 type Patch = { v: THREE.Vector3[]; rgb: number[]; idx: number };
 function canvasScene(
   host: HTMLDivElement,
-  c: Config,
   r: Metrics,
   map: FieldMap,
   layers: Layers,
@@ -545,7 +547,7 @@ function canvasScene(
             : type === "inner"
               ? [76, 100, 118]
               : [149, 164, 176];
-      if (mode !== "material") val.splice(0, 3, 220, 115, 54);
+      if (mode !== "material") val.splice(0, 3, ...stressRgb(r, idx, mode));
       const color = (m: number) =>
         val.map((v) => Math.min(255, Math.round(v * m)));
       const shade =
@@ -574,6 +576,7 @@ function canvasScene(
     }
   }
   r.packs.forEach((p, j) => {
+    if (p.helix) return;
     const ro = p.radius + p.build,
       H = p.height;
     if (layers.winding) {
@@ -606,7 +609,7 @@ function canvasScene(
       }
     }
     if (layers.band) {
-      surface(p, ro, ro + c.band, -H / 2, H / 2, "steel", j, [
+      surface(p, ro, ro + p.band, -H / 2, H / 2, "steel", j, [
         Math.PI * 0.95,
         Math.PI * 1.94,
       ]);
@@ -614,37 +617,38 @@ function canvasScene(
         surface(
           p,
           ro,
-          ro + c.band,
+          ro + p.band,
           H * s * 0.45 - H * 0.05,
           H * s * 0.45 + H * 0.05,
           "steel",
           j,
         );
     }
-    if (layers.support) {
-      surface(p, p.radius - c.former, p.radius, -H / 2, H / 2, "inner", j);
-      const q = r.packs[j + 1];
-      if (
-        q &&
-        q.radius === p.radius &&
-        p.axis[2] > 0.999 &&
-        q.center[2] > p.center[2] + H
-      )
-        surface(
-          p,
-          p.radius - c.former,
-          p.radius,
-          H / 2,
-          q.center[2] - p.center[2] - H / 2,
-          "inner",
-          j,
-        );
-    }
+    if (layers.support && !axisymmetric(p))
+      surface(p, p.radius - p.former, p.radius, -H / 2, H / 2, "inner", j);
   });
-  const lines =
-    layers.lines && r.packs.every((p) => p.axis[2] > 0.99999)
-      ? traces(map, r.packs[0].radius, target.y)
-      : [];
+  for (const s of physicalSurfaces(r, layers)) {
+    const base =
+      mode === "material"
+        ? {
+            winding: [179, 105, 60],
+            band: [149, 164, 176],
+            support: [83, 109, 129],
+          }[s.layer]
+        : stressRgb(r, s.idx, mode, s.stress);
+    triangles(s.geometry, (a, b, c) => {
+      const n = b.clone().sub(a).cross(c.clone().sub(a)).normalize(),
+        shade = 0.72 + 0.28 * Math.abs(n.z * 0.7 + n.x * 0.3);
+      patches.push({
+        v: [a, b, c, c].map((p) => world(p.toArray())),
+        rgb: base.map((x) => x * shade),
+        idx: s.idx,
+      });
+    });
+    s.geometry.dispose();
+  }
+  const lines = layers.lines ? fieldPaths(r, map.lines) : [],
+    forces = layers.forces ? arrows(r) : [];
   const project = (p: THREE.Vector3) => {
     const x = p.x - target.x,
       y = p.y - target.y,
@@ -770,32 +774,36 @@ function canvasScene(
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(buffer, 0, 0, w, h);
-    for (const ang of [-0.6, Math.PI - 0.6, 0.18, Math.PI + 0.18])
-      for (const pts of lines) {
-        ctx.beginPath();
-        let previous = false;
-        for (const [x, z] of pts) {
-          const q = project(
-            new THREE.Vector3(x * Math.cos(ang), z, x * Math.sin(ang)),
-          );
-          const ix = Math.floor(q[0] * aa),
-            iy = Math.floor(q[1] * aa);
-          const visible =
-            ix >= 0 &&
-            ix < rw &&
-            iy >= 0 &&
-            iy < rh &&
-            q[2] >= depths[iy * rw + ix];
-          if (visible) {
-            if (previous) ctx.lineTo(q[0], q[1]);
-            else ctx.moveTo(q[0], q[1]);
-          }
-          previous = visible;
+    for (const pts of lines) {
+      ctx.beginPath();
+      let previous = false;
+      for (const point of pts) {
+        const q = project(world(point));
+        const ix = Math.floor(q[0] * aa),
+          iy = Math.floor(q[1] * aa);
+        const visible =
+          ix >= 0 &&
+          ix < rw &&
+          iy >= 0 &&
+          iy < rh &&
+          q[2] >= depths[iy * rw + ix];
+        if (visible) {
+          if (previous) ctx.lineTo(q[0], q[1]);
+          else ctx.moveTo(q[0], q[1]);
         }
-        ctx.lineWidth = 0.85;
-        ctx.strokeStyle = "rgba(95,204,202,.45)";
-        ctx.stroke();
+        previous = visible;
       }
+      ctx.lineWidth = 0.85;
+      ctx.strokeStyle = "rgba(95,204,202,.45)";
+      ctx.stroke();
+    }
+    for (const f of forces)
+      drawArrow(
+        ctx,
+        project(world(f.a.toArray())),
+        project(world(f.b.toArray())),
+        f.inward,
+      );
     const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw))
       .multiplyScalar(r.diameter * 0.67)
       .add(target);

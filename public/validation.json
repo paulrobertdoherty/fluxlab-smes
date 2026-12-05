@@ -63,7 +63,7 @@
     "title": "Magnetic virial balance",
     "group": "Consistency",
     "unit": "kJ",
-    "measured": 190.82614288746583,
+    "measured": 190.8261428874658,
     "expected": 186.23602901759162,
     "tolerance": 14.89888232140733,
     "passed": true,
@@ -97,7 +97,37 @@
     "expected": 0.0,
     "tolerance": 1e-8,
     "passed": true,
-    "detail": "Sato et al. (1998), thin-torus reference for ∂L/∂R at A = 3. Tests the reference equation only. Helical mechanics is a future extension."
+    "detail": "Sato et al. (1998), thin-torus reference for ∂L/∂R at A = 3. Tests the reference equation only."
+  },
+  {
+    "title": "Helical centering force reduction",
+    "group": "Helical regression",
+    "unit": "N/N",
+    "measured": 0.14215587222465167,
+    "expected": 0.0,
+    "tolerance": 0.3,
+    "passed": true,
+    "detail": "Force ratio at pitches 6 and 2. Six phased 30-turn bundles at 15 A, R = 0.9 m and a = 0.3 m. This is a numerical trend check against the thin-torus prediction."
+  },
+  {
+    "title": "Helical virial residual",
+    "group": "Consistency",
+    "unit": "%",
+    "measured": 9.285381604372356,
+    "expected": 0.0,
+    "tolerance": 12.0,
+    "passed": true,
+    "detail": "Closed helical segment paths, integrated Lorentz force moments and finite-core inductance."
+  },
+  {
+    "title": "Helical field energy",
+    "group": "Consistency",
+    "unit": "%",
+    "measured": 7.03422797635117,
+    "expected": 0.0,
+    "tolerance": 10.0,
+    "passed": true,
+    "detail": "Independent three-dimensional whole-space quadrature compared with helical inductive energy."
   },
   {
     "title": "REBCO perpendicular critical current",

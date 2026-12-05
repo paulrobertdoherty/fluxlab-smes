@@ -33,9 +33,11 @@ const props: Record<string, [string, string, number]> = {
 export default function Library({
   db,
   save,
+  reset,
 }: {
   db: Database;
-  save: (m: Material) => void;
+  save: (m: Material, group: "superconductors" | "structures") => void;
+  reset: () => void;
 }) {
   const [group, setGroup] = useState<"superconductors" | "structures">(
       "superconductors",
@@ -45,6 +47,8 @@ export default function Library({
     [edit, setEdit] = useState<Material | null>(null),
     [curve, setCurve] = useState(""),
     [error, setError] = useState("");
+  const [creating, setCreating] = useState(false),
+    [confirmReset, showReset] = useState(false);
   const candidates = db[group].filter((m) =>
       m.name.toLowerCase().includes(query.toLowerCase()),
     ),
@@ -109,7 +113,19 @@ export default function Library({
         throw new Error(
           "Reference temperature must be below Tc and operating temperature must be positive.",
         );
-      save(draft);
+      if (
+        creating &&
+        (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(draft.id) ||
+          [...db.structures, ...db.superconductors].some(
+            (m) => m.id === draft.id,
+          ))
+      )
+        throw new Error(
+          "Choose a unique lowercase ID using letters, digits, underscores or hyphens.",
+        );
+      save(draft, group);
+      setSelected(draft.id);
+      setQuery("");
       setEdit(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -182,16 +198,55 @@ export default function Library({
               {group === "superconductors" ? <Magnet /> : <Layers />}
               {mat.name}
             </h2>
-            <button
-              className="btn secondary compact"
-              onClick={() => {
-                setEdit(structuredClone(mat));
-                setCurve(mat.curve ? JSON.stringify(mat.curve, null, 2) : "");
-                setError("");
-              }}
-            >
-              Edit properties
-            </button>
+            <div className="builder-tools">
+              <button
+                className="btn secondary compact"
+                onClick={() => {
+                  let n = 1;
+                  while (
+                    [...db.structures, ...db.superconductors].some(
+                      (m) => m.id === "custom-" + n,
+                    )
+                  )
+                    n++;
+                  setEdit({
+                    ...structuredClone(mat),
+                    id: "custom-" + n,
+                    name: mat.name + " (custom)",
+                    source: "hypothetical",
+                    note: "Hypothetical grade derived from " + mat.name,
+                    provenance: Object.fromEntries(
+                      Object.keys(mat.provenance).map((k) => [
+                        k,
+                        "hypothetical",
+                      ]),
+                    ),
+                  });
+                  setCreating(true);
+                  setCurve(mat.curve ? JSON.stringify(mat.curve) : "");
+                  setError("");
+                }}
+              >
+                Create custom material
+              </button>
+              <button
+                className="btn secondary compact"
+                onClick={() => showReset(true)}
+              >
+                Reset catalog
+              </button>
+              <button
+                className="btn secondary compact"
+                onClick={() => {
+                  setCreating(false);
+                  setEdit(structuredClone(mat));
+                  setCurve(mat.curve ? JSON.stringify(mat.curve, null, 2) : "");
+                  setError("");
+                }}
+              >
+                Edit properties
+              </button>
+            </div>
           </div>
           <div className="material-intro">
             <span className="eyebrow">
@@ -250,9 +305,12 @@ export default function Library({
             <div className="card-inset">
               <h3>Angular critical-current surface</h3>
               <p>
-                {mat.curve.factors.length} measured nodes ·{" "}
-                {mat.curve.temperatures[0]}–{mat.curve.temperatures.at(-1)} K ·{" "}
-                {mat.curve.fields[0]}–{mat.curve.fields.at(-1)} T
+                {mat.curve.factors.length}{" "}
+                {db.sources[mat.provenance.curve]
+                  ? "measured nodes"
+                  : "tabulated nodes"}{" "}
+                · {mat.curve.temperatures[0]}–{mat.curve.temperatures.at(-1)} K
+                · {mat.curve.fields[0]}–{mat.curve.fields.at(-1)} T
               </p>
             </div>
           )}
@@ -275,14 +333,53 @@ export default function Library({
           </div>
         </section>
       </div>
+      {confirmReset && (
+        <Modal title="Reset material catalog" close={() => showReset(false)}>
+          <p>
+            Restore the supplied grades and discard material edits in this
+            browser? Active custom grades will use the first supplied grade in
+            their category.
+          </p>
+          <div className="dialog-actions">
+            <button className="btn secondary" onClick={() => showReset(false)}>
+              Cancel
+            </button>
+            <button
+              className="btn primary"
+              onClick={() => {
+                reset();
+                showReset(false);
+                setSelected("");
+                setQuery("");
+              }}
+            >
+              Restore catalog
+            </button>
+          </div>
+        </Modal>
+      )}
       {edit && (
-        <Modal title={"Edit " + mat.name} close={() => setEdit(null)} wide>
+        <Modal
+          title={creating ? "Create custom material" : "Edit " + mat.name}
+          close={() => setEdit(null)}
+          wide
+        >
           <form
             onSubmit={(e) => {
               e.preventDefault();
               commit();
             }}
           >
+            {creating && (
+              <label className="field">
+                Material ID
+                <input
+                  required
+                  value={edit.id}
+                  onChange={(e) => setEdit({ ...edit, id: e.target.value })}
+                />
+              </label>
+            )}
             <label className="field">
               <span>Material name</span>
               <input

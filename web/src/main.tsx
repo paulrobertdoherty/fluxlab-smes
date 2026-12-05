@@ -124,12 +124,14 @@ function Stat({
 function App({ initial }: { initial: Study }) {
   const [tab, setTab] = useState("Workspace"),
     [db, setDb] = useState<Database>(() => load("catalog", catalog));
-  const [settings, setSettings] = useState<Search>(() =>
-      load("settings", initial.report.search),
-    ),
-    [c, setConfig] = useState<Config>(
-      () => load("settings", initial.report.search).config,
-    );
+  const [settings, setSettings] = useState<Search>(() => ({
+      ...initial.report.search,
+      ...load("settings", initial.report.search),
+    })),
+    [c, setConfig] = useState<Config>(() => ({
+      ...initial.report.search.config,
+      ...load("settings", initial.report.search).config,
+    }));
   const [report, setReport] = useState<Report>(initial.report),
     [initialRun, example] = useState(true);
   const [calculated, setCalculated] = useState({
@@ -228,7 +230,7 @@ function App({ initial }: { initial: Study }) {
     setConfig(v);
     setLabel("Edited configuration");
   }
-  function apply(v: Candidate) {
+  function apply(v: Pick<Candidate, "config" | "id">) {
     setConfig(v.config);
     setLabel("Candidate C–" + String(v.id + 1).padStart(3, "0"));
     setToast("Candidate loaded into the workspace");
@@ -366,8 +368,8 @@ function App({ initial }: { initial: Study }) {
         "fluxlab-results.json",
         JSON.stringify(
           {
-            schema_version: 1,
-            model: "fluxlab-0.1.0",
+            schema_version: 2,
+            model: "fluxlab-" + report.model_version,
             scope:
               "Modeled magnet assembly; cryogenic and power systems excluded",
             current: { configuration: calculated.c, results: r },
@@ -382,19 +384,47 @@ function App({ initial }: { initial: Study }) {
     }
     setToast("Export prepared");
   }
-  function saveMat(m: Material) {
+  function saveMat(m: Material, group: "superconductors" | "structures") {
     const updated = {
       ...db,
       superconductors: db.superconductors.map((a) => (a.id === m.id ? m : a)),
       structures: db.structures.map((a) => (a.id === m.id ? m : a)),
     };
+    if (!updated[group].some((a) => a.id === m.id))
+      updated[group] = [...updated[group], m];
     setDb(updated);
     persist("catalog", updated);
     const next = { ...c };
     for (const k of ["sc", "reinforcement", "support"] as const)
       if (next[k].id === m.id) next[k] = structuredClone(m);
+    next.poses = next.poses.map((p) => ({
+      ...p,
+      ...(p.support?.id === m.id ? { support: m } : {}),
+      ...(p.reinforcement?.id === m.id ? { reinforcement: m } : {}),
+    }));
     change(next);
     setToast("Material saved to this browser");
+  }
+  function resetCatalog() {
+    setDb(catalog);
+    persist("catalog", catalog);
+    const grade = (m: Material, group: "superconductors" | "structures") =>
+      catalog[group].find((a) => a.id === m.id);
+    change({
+      ...c,
+      sc: grade(c.sc, "superconductors") ?? catalog.superconductors[0],
+      support: grade(c.support, "structures") ?? catalog.structures[0],
+      reinforcement:
+        grade(c.reinforcement, "structures") ?? catalog.structures[0],
+      poses: c.poses.map((p) => ({
+        ...p,
+        support: p.support ? grade(p.support, "structures") : null,
+        reinforcement: p.reinforcement
+          ? grade(p.reinforcement, "structures")
+          : null,
+      })),
+    });
+    setToast("Factory catalog restored");
   }
   const openDetails = () => setDetail({ c: calculated.c, r });
   return (
@@ -500,7 +530,18 @@ function App({ initial }: { initial: Study }) {
                   ) : (
                     <button
                       className="btn primary"
-                      disabled={busy || !!error || readyState !== "online"}
+                      disabled={
+                        busy ||
+                        (!!error &&
+                          !(
+                            c.family === "freeform" &&
+                            ["ga", "map_elites", "nsga2"].includes(
+                              search.algorithm,
+                            ) &&
+                            error.includes("intersect")
+                          )) ||
+                        readyState !== "online"
+                      }
                       onClick={run}
                     >
                       <Play size={14} fill="currentColor" />
@@ -605,6 +646,14 @@ function App({ initial }: { initial: Study }) {
                 <Controls
                   c={c}
                   db={db}
+                  result={
+                    !error && calculated.c === c
+                      ? r
+                      : !error &&
+                          JSON.stringify(calculated.c) === JSON.stringify(c)
+                        ? r
+                        : null
+                  }
                   change={change}
                   openLibrary={() => setTab("Material library")}
                   advanced={() => setEditing("advanced")}
@@ -662,7 +711,7 @@ function App({ initial }: { initial: Study }) {
             />
           </>
         ) : tab === "Material library" ? (
-          <Library db={db} save={saveMat} />
+          <Library db={db} save={saveMat} reset={resetCatalog} />
         ) : (
           <Validation />
         )}

@@ -8,6 +8,24 @@ pub fn balanced_pitch(aspect: f64) -> f64 {
     (((8. * aspect).ln() - 1.) / (aspect / (aspect * aspect - 1.).sqrt() - 1.)).sqrt()
 }
 
+pub fn helical_fixture(pitch: u32) -> crate::model::Config {
+    use crate::model::default_config;
+    let mut hel = default_config();
+    hel.family = "helical".into();
+    hel.count = 6;
+    hel.major_radius = 0.9;
+    hel.radius = 0.3;
+    hel.build = 0.02;
+    hel.height = 0.025;
+    hel.band = 0.002;
+    hel.former = 0.002;
+    hel.turns = 30;
+    hel.current = 15.;
+    hel.prestress_mpa = 0.;
+    hel.pitch_number = pitch;
+    hel
+}
+
 #[derive(serde::Serialize, Clone, Debug)]
 pub struct Benchmark {
     pub title: &'static str,
@@ -106,7 +124,14 @@ pub fn benchmarks() -> Vec<Benchmark> {
     let pitch = balanced_pitch(3.);
     let h = 1e-5;
     let derivative = (torus_l(3. + h, 1., pitch) - torus_l(3. - h, 1., pitch)) / (2. * h * MU0);
-    put("Force-balanced torus derivative","Published comparison","1",derivative,0.,1e-8,"Sato et al. (1998), thin-torus reference for ∂L/∂R at A = 3. Tests the reference equation only. Helical mechanics is a future extension.");
+    put("Force-balanced torus derivative","Published comparison","1",derivative,0.,1e-8,"Sato et al. (1998), thin-torus reference for ∂L/∂R at A = 3. Tests the reference equation only.");
+    let mut hel = helical_fixture(2);
+    let low = evaluate(&hel, 5, false).unwrap();
+    hel.pitch_number = 6;
+    let near = evaluate(&hel, 5, true).unwrap();
+    put("Helical centering force reduction","Helical regression","N/N",near.major_radial_force_n.abs()/low.major_radial_force_n.abs(),0.,0.3,"Force ratio at pitches 6 and 2. Six phased 30-turn bundles at 15 A, R = 0.9 m and a = 0.3 m. This is a numerical trend check against the thin-torus prediction.");
+    put("Helical virial residual","Consistency","%",100.*near.virial_residual,0.,12.,"Closed helical segment paths, integrated Lorentz force moments and finite-core inductance.");
+    put("Helical field energy","Consistency","%",100.*near.field_residual.unwrap(),0.,10.,"Independent three-dimensional whole-space quadrature compared with helical inductive energy.");
     let sc = database()
         .superconductors
         .iter()

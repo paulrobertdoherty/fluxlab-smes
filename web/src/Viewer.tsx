@@ -11,7 +11,14 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { at, heatColor, traces } from "./field";
+import {
+  section,
+  arrows,
+  drawArrow,
+  axisymmetric,
+  stressRgb,
+} from "./viewerGeometry";
+import { at, heatColor } from "./field";
 import { startScene, type Layers, type Mode, type ViewActions } from "./scene";
 import {
   familyNames,
@@ -25,7 +32,6 @@ type View = "3d" | "section" | "field";
 function FlatView({
   map,
   r,
-  c,
   view,
   layers,
   mode,
@@ -33,7 +39,6 @@ function FlatView({
 }: {
   map: FieldMap;
   r: Metrics;
-  c: Config;
   view: View;
   layers: Layers;
   mode: Mode;
@@ -42,6 +47,11 @@ function FlatView({
   const ref = useRef<HTMLCanvasElement>(null);
   const [probe, setProbe] = useState("");
   const [vectors, setVectors] = useState(true);
+  const outlines = useMemo(() => section(r, layers), [r, layers]);
+  const sectionExtent = outlines.reduce(
+    (ext, q) => Math.max(ext, 1.1 * Math.abs(q.a.z), 1.1 * Math.abs(q.b.z)),
+    Math.max(r.diameter * 0.6, r.height * 0.77),
+  );
   const raster = useMemo(() => {
     const cv = document.createElement("canvas");
     cv.width = cv.height = map.n;
@@ -67,10 +77,7 @@ function FlatView({
       cv.height = h * d;
       ctx.setTransform(d, 0, 0, d, 0, 0);
       ctx.clearRect(0, 0, w, h);
-      const extent =
-          view === "field"
-            ? map.extent
-            : Math.max(r.diameter * 0.6, r.height * 0.77),
+      const extent = view === "field" ? map.extent : sectionExtent,
         scale = Math.min(w / (2.15 * extent), h / (2.02 * extent));
       const X = (v: number) => w / 2 + v * scale,
         Y = (v: number) => h / 2 - v * scale;
@@ -91,18 +98,20 @@ function FlatView({
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
-      if (layers.lines && r.packs.every((p) => p.axis[2] > 0.999999)) {
-        for (const pts of traces(map, r.packs[0].radius))
-          for (const side of [-1, 1]) {
+      if (layers.lines)
+        for (const pts of map.lines) {
+          const axial = r.packs.every(axisymmetric);
+          for (const sign of axial ? [-1, 1] : [1]) {
             ctx.beginPath();
-            pts.forEach(([x, z], k) =>
-              k ? ctx.lineTo(X(side * x), Y(z)) : ctx.moveTo(X(side * x), Y(z)),
-            );
-            ctx.strokeStyle = "rgba(104,234,218,.72)";
-            ctx.lineWidth = 1;
+            pts.forEach(([x, y, z], i) => {
+              const px = X(axial ? sign * Math.hypot(x, y) : x);
+              if (i) ctx.lineTo(px, Y(z));
+              else ctx.moveTo(px, Y(z));
+            });
+            ctx.strokeStyle = "rgba(104,234,218,.45)";
             ctx.stroke();
           }
-      }
+        }
       if (view === "field" && vectors) {
         for (let j = 1; j < 19; j++)
           for (let i = 1; i < 19; i++) {
@@ -130,54 +139,22 @@ function FlatView({
             ctx.stroke();
           }
       }
-      const aligned = r.packs.every(
-        (p) =>
-          p.axis[2] > 0.99999 &&
-          Math.abs(p.center[0]) + Math.abs(p.center[1]) < 1e-9,
-      );
-      if (aligned)
-        r.packs.forEach((p, id) => {
-          const inner = p.radius,
-            outer = inner + p.build;
-          for (const s of [-1, 1]) {
-            const rect = (ri: number, ro: number, color: string) => {
-              const left = X(s === 1 ? ri : -ro),
-                top = Y(p.center[2] + p.height / 2);
-              ctx.fillStyle = color;
-              ctx.strokeStyle = color;
-              ctx.lineWidth = 1.3;
-              if (view === "section")
-                ctx.fillRect(left, top, (ro - ri) * scale, p.height * scale);
-              else
-                ctx.strokeRect(left, top, (ro - ri) * scale, p.height * scale);
-            };
-            const ratio =
-              r.loads[id][
-                mode === "tension" ? "tensile_pa" : "compressive_pa"
-              ] /
-              Math.max(1, mode === "tension" ? r.tensile_pa : r.compressive_pa);
-            if (layers.winding)
-              rect(
-                inner,
-                outer,
-                mode === "material"
-                  ? "#ce8a55"
-                  : "rgb(" + heatColor(ratio).join(",") + ")",
-              );
-            if (layers.support) rect(inner - c.former, inner, "#6f8ca3");
-            if (layers.band) rect(outer, outer + c.band, "#becada");
-            if (layers.winding && view === "section") {
-              ctx.fillStyle = "#7e4d32";
-              for (let k = 1; k < 9; k++)
-                ctx.fillRect(
-                  X(s === 1 ? inner : -outer),
-                  Y(p.center[2] + p.height / 2 - (p.height * k) / 9),
-                  p.build * scale,
-                  0.7,
-                );
-            }
-          }
-        });
+      for (const q of outlines) {
+        ctx.strokeStyle =
+          mode === "material"
+            ? { winding: "#d89761", support: "#80a0b7", band: "#d0d8df" }[
+                q.layer
+              ]
+            : "rgb(" + stressRgb(r, q.idx, mode, q.stress).join(",") + ")";
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        ctx.moveTo(X(q.a.x), Y(q.a.z));
+        ctx.lineTo(X(q.b.x), Y(q.b.z));
+        ctx.stroke();
+      }
+      if (layers.forces)
+        for (const f of arrows(r))
+          drawArrow(ctx, [X(f.a.x), Y(f.a.z)], [X(f.b.x), Y(f.b.z)], f.inward);
       ctx.font = '10px "IBM Plex Mono",monospace';
       ctx.fillStyle = "#9aafbf";
       ctx.fillText("z", X(0) + 6, 19);
@@ -187,13 +164,10 @@ function FlatView({
     ob.observe(cv);
     plot();
     return () => ob.disconnect();
-  }, [map, r, c, view, layers, mode, raster, vectors]);
+  }, [map, r, view, layers, mode, raster, vectors, outlines, sectionExtent]);
   const pos = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const ext =
-        view === "field"
-          ? map.extent
-          : Math.max(r.diameter * 0.6, r.height * 0.77),
+    const ext = view === "field" ? map.extent : sectionExtent,
       s = Math.min(rect.width / (2.15 * ext), rect.height / (2.02 * ext));
     return [
       (e.clientX - rect.left - rect.width / 2) / s,
@@ -228,13 +202,26 @@ function FlatView({
         }}
         onClick={(e) => {
           const [x, z] = pos(e);
-          const i = r.packs.findIndex(
-            (p) =>
-              Math.abs(x) >= p.radius - c.former &&
-              Math.abs(x) <= p.radius + p.build + c.band &&
-              Math.abs(z - p.center[2]) <= p.height / 2,
-          );
-          if (i >= 0) pick(i);
+          let min = Math.max(r.diameter, r.height) * 0.035,
+            id = -1;
+          for (const q of outlines) {
+            const dx = q.b.x - q.a.x,
+              dz = q.b.z - q.a.z,
+              t = Math.min(
+                1,
+                Math.max(
+                  0,
+                  ((x - q.a.x) * dx + (z - q.a.z) * dz) /
+                    (dx * dx + dz * dz || 1),
+                ),
+              );
+            const d = Math.hypot(x - q.a.x - t * dx, z - q.a.z - t * dz);
+            if (d < min) {
+              min = d;
+              id = q.idx;
+            }
+          }
+          if (id >= 0) pick(id);
         }}
       />
       {view === "field" && (
@@ -279,6 +266,7 @@ export default function Viewer({
     band: true,
     support: true,
     lines: true,
+    forces: false,
   });
   const holder = useRef<HTMLDivElement>(null),
     actions = useRef<ViewActions | null>(null);
@@ -302,11 +290,7 @@ export default function Viewer({
     return () => window.removeEventListener("keydown", key);
   }, [expanded]);
   const pick = selected !== null && r.packs[selected] ? selected : null;
-  const aligned = r.packs.every(
-    (p) =>
-      p.axis[2] > 0.99999 &&
-      Math.abs(p.center[0]) + Math.abs(p.center[1]) < 1e-9,
-  );
+  const aligned = r.packs.every(axisymmetric);
   return (
     <section
       className={"card viewport-card " + (expanded ? "expanded" : "")}
@@ -355,7 +339,6 @@ export default function Viewer({
         {view !== "3d" && (
           <FlatView
             r={r}
-            c={c}
             map={map}
             view={view}
             layers={layers}
@@ -398,6 +381,11 @@ export default function Viewer({
             </button>
           </div>
         )}
+        {layers.forces && (
+          <div className="force-key">
+            Unit force directions · green outward · orange inward or axial
+          </div>
+        )}
         {mode !== "material" && (
           <div className="stress-key">
             {mode === "tension" ? "Tensile" : "Compressive"} stress · 0–
@@ -410,8 +398,7 @@ export default function Viewer({
         )}
         {view === "section" && !aligned && (
           <div className="view-notice">
-            Winding sections require coaxial packs. Inspect this geometry in the
-            3D model or field map.
+            Laboratory x–z section · field paths and force arrows projected.
           </div>
         )}
         <div className="scene-bottom">
@@ -453,6 +440,7 @@ export default function Viewer({
               ["band", "Reinforcement"],
               ["support", "Support"],
               ["lines", "Field lines"],
+              ["forces", "Lorentz force vectors"],
             ] as const
           ).map(([k, label]) => (
             <button

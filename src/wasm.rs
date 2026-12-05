@@ -17,6 +17,7 @@ fn read<T: serde::de::DeserializeOwned>(v: Value) -> Result<T, String> {
 fn process(v: Value) -> Result<Value, String> {
     let args = v["args"].clone();
     match v["op"].as_str().unwrap_or("") {
+        "freeform" => Ok(json!(to_freeform(&read(args)?)?)),
         "defaults" => Ok(json!(default_search())),
         "evaluate" => {
             let c: Config = read(args)?;
