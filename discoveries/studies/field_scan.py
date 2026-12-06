@@ -4,6 +4,16 @@ import itertools
 from scan import Fluxlab, OUT, verified, write_json
 
 
+def winding(base, materials, point, high_field):
+    coupling, radius, build, height, drive, (grade, temp) = point
+    pose = dict(x=0, y=0, z=0, tilt=0, azimuth=0, reverse=False)
+    return dict(base, family="freeform", count=1, poses=[pose], coupling=coupling,
+                radius=radius, height=height * radius, build=build * radius, turns=1000,
+                current=drive * radius / 1000, sc=dict(materials[grade], temperature=temp),
+                reinforcement=materials["carbon"], support=materials["titanium" if high_field else "carbon"],
+                limits=dict(base["limits"], probe_radius=35, diameter=40))
+
+
 def run(high_field=False):
     server = Fluxlab()
     rows = []
@@ -23,13 +33,7 @@ def run(high_field=False):
                 ("bonded", "decoupled"), (.5, 2., 5.), (.04, .10), (.40, .85),
                 (2.5e6, 4e6, 6e6, 8.5e6), conductors)
         while group := list(itertools.islice(cases, 24)):
-            configs = [dict(base, family="freeform", count=1, poses=[dict(x=0,y=0,z=0,
-                            tilt=0,azimuth=0,reverse=False)], coupling=coupling, radius=radius,
-                            height=h*radius, build=b*radius, turns=1000,
-                            current=amp*radius/1000, sc=dict(mat[sc],temperature=temp),
-                            reinforcement=mat["carbon"], support=mat["titanium" if high_field else "carbon"],
-                            limits=dict(base["limits"],probe_radius=35,diameter=40))
-                       for coupling,radius,b,h,amp,(sc,temp) in group]
+            configs = [winding(base, mat, point, high_field) for point in group]
             output = server.call("evaluate_batch", configs=configs, auto_size=True)["results"]
             for point, data in zip(group, output, strict=True):
                 r = data.get("result", {})

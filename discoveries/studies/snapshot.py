@@ -6,6 +6,9 @@ import hashlib
 import json
 import math
 import time
+from field_scan import winding
+from synthesis import continuation, high_field_summary
+from mesh import mesh_reader, mesh_seven, passes_refinement
 from scan import BIN, Fluxlab, OUT, verified, write_json
 
 
@@ -16,6 +19,9 @@ FILES = {
     "helical":"07_best_helical", "curve_3d":"08_best_curve_3d",
     "force":"09_lowest_crushing_force_balanced", "shield":"10_best_low_stray_shielded",
     "B500":"11_best_decoupled_500kg", "A500":"12_best_bonded_500kg", "toroidal":"13_best_discrete_toroidal",
+    "mirror":"14_mirrored_multicoil_niche",
+    "high_nb3sn":"15_high_field_nb3sn",
+    "high_field":"16_best_above_8t",
 }
 
 
@@ -23,45 +29,120 @@ def read(p):
     return json.loads(p.read_text())
 
 
-def select(best, config, r, name, index):
-    if not verified(r):
-        return
+def categories(config, r):
     track = "A" if config["coupling"] == "bonded" else "B"
     keys = [track, config["family"]]
-    keys.extend(track + str(lim) for lim in (500,1000) if r["mass_kg"] <= lim)
+    keys.extend(track + str(limit) for limit in (500, 1000) if r["mass_kg"] <= limit)
+    if r["peak_t"] > 8:
+        keys.append("high_field")
+        if config["sc"]["id"] == "nb3sn":
+            keys.append("high_nb3sn")
     if 0 <= r["crushing_ratio"] <= .05:
         keys.append("force")
-    signs = [p["current"]*p["axis"][2] for p in r["packs"]]
-    if (config["family"]=="freeform" and min(signs)<0<max(signs) and
-            config["limits"]["probe_radius"]==3 and r["stray_mt"]<=.1):
+    signs = [p["current"] * p["axis"][2] for p in r["packs"]]
+    if (config["family"] == "freeform" and min(signs) < 0 < max(signs) and
+            config["limits"]["probe_radius"] == 3 and r["stray_mt"] <= .1):
         keys.append("shield")
-    for key in keys:
-        if key in FILES and (key not in best or r["wh_kg"] > best[key][1]):
-            best[key] = config, r["wh_kg"], name, index
+    return keys
 
 
-def gather(server):
+def map_cell(result):
+    chi = max(0., result["crushing_ratio"])
+    return min(7, int(8 * chi / (1 + chi))), min(7, (len(result["packs"]) - 1) // 2)
+
+
+def order(result):
+    return round(result["wh_kg"], 9), result["energy_kwh"]
+
+
+def select(best, config, native, name, index, checker):
+    if not verified(native):
+        return
+    eligible = [key for key in categories(config, native)
+                if key in FILES and (key not in best or order(native) > order(best[key][1]))]
+    if not eligible:
+        return
+    refined = mesh_seven(checker, config, native)
+    if passes_refinement(native, refined):
+        for key in set(eligible).intersection(categories(config, refined)):
+            best[key] = config, native, name, index, map_cell(native)
+
+
+def add_mirrored_niche(best, checker):
+    occupied = {item[4] for item in best.values()}
+    options = []
+    for path in sorted((OUT / "archives").glob("*_map_elites.json")):
+        for slot in read(path)["archive"]:
+            cell = slot["x"], slot["y"]
+            candidate = slot["candidate"]
+            config, native = candidate["config"], candidate["result"]
+            if (cell not in occupied and config["family"] == "freeform" and config["mirror_z"]
+                    and len(native["packs"]) >= 3 and verified(native)):
+                options.append((candidate, path.stem, cell))
+    for item, name, cell in sorted(options, key=lambda row: order(row[0]["result"]), reverse=True):
+        config, native = item["config"], item["result"]
+        refined = mesh_seven(checker, config, native)
+        if passes_refinement(native, refined) and map_cell(refined) == cell:
+            best["mirror"] = config, native, name, item["id"], cell
+            return
+
+
+def gather(server, checker):
     best, progress = {}, {}
-    for kind in ("scan","field"):
-        choices=read(OUT/f"studies/{kind}_selections.json")
-        for label, i in choices.items():
-            c=read(OUT/f"seeds/{kind}_{label}.json")
-            select(best,c,server.call("evaluate_config",config=c)["result"],kind,i)
-    for journal in sorted((OUT/"checkpoints").glob("*.jsonl")):
-        n=f=0
+    field_rows = read(OUT / "archives/high_field_scan.json")
+    for kind in ("scan", "field", "high_field"):
+        path = OUT / f"studies/{kind}_selections.json"
+        if not path.is_file():
+            continue
+        for label, i in read(path).items():
+            c = read(OUT / f"seeds/{kind}_{label}.json")
+            native = server.call("evaluate_config", config=c)["result"]
+            if kind == "high_field":
+                row = field_rows[i]
+                if not row["verified"] or not math.isclose(row["wh_kg"], native["wh_kg"], rel_tol=1e-9):
+                    raise ValueError(f"Saved high-field seed differs from row {i}")
+            select(best, c, native, kind, i, checker)
+    # Recreate admitted high-field rows, including contenders omitted by the scan's seed shortlist.
+    catalog = server.call("list_materials")
+    materials = {m["id"]: {k: v for k, v in m.items() if k != "specificTensileJPerKg"}
+                 for m in catalog["structures"] + catalog["superconductors"]}
+    records = [r for r in field_rows if r["verified"]]
+    for i in range(0, len(records), 24):
+        batch = records[i:i+24]
+        configs = [winding(catalog["default_config"], materials, r["conditions"], True) for r in batch]
+        results = server.call("evaluate_batch", configs=configs, auto_size=True)["results"]
+        for row, entry in zip(batch, results, strict=True):
+            native = entry["result"]
+            if not verified(native) or not math.isclose(native["wh_kg"], row["wh_kg"], rel_tol=1e-9):
+                raise ValueError(f"High-field scan differs at row {row['id']}")
+            select(best, entry["config"], native, "high_field", row["id"], checker)
+    journals = sorted((OUT / "checkpoints").glob("*.jsonl"))
+    if not journals:
+        raise RuntimeError("Restore the native journals using discoveries/RESUME.md")
+    for journal in journals:
+        n = f = 0
         with journal.open() as src:
-            study=json.loads(next(src))["study"]
+            study = json.loads(next(src))["study"]
             for line in src:
                 if not line.endswith("\n"):
                     break
-                generation=json.loads(line)
-                n+=len(generation)
-                for t in generation:
+                for t in json.loads(line):
+                    if t["trial"]["id"] != n:
+                        raise ValueError(f"Out-of-order trial at {journal.name} trial {n}")
+                    n += 1
                     if t["result"] and verified(t["result"]):
-                        select(best,t["config"],t["result"],journal.stem,t["trial"]["id"])
-                        f+=1
-        progress[journal.stem]=[n, f, study["budget"], study["seed"]]
-    return best,progress
+                        select(best, t["config"], t["result"], journal.stem, t["trial"]["id"], checker)
+                        f += 1
+        progress[journal.stem] = n, f, study["budget"], study["seed"]
+    for prefix in ("operating", "packing"):
+        for path in sorted((OUT / "archives").glob(f"{prefix}_*.json")):
+            for trial in read(path)["trials"]:
+                c = trial.get("config")
+                if c:
+                    native = server.call("evaluate_config", config=c, auto_size=False)["result"]
+                    select(best, c, native, path.stem, trial["id"], checker)
+    add_mirrored_niche(best, checker)
+    return best, progress
 
 
 def verify_catalog(server, config):
@@ -86,27 +167,39 @@ def verify_catalog(server, config):
                     assert v==ref[k], (m["id"],k)
 
 
-def save(best,server):
+def save(best, server, checker):
     rows={}
     for key, stem in FILES.items():
         if key not in best:
             continue
-        c,expected,source,index=best[key]
+        c, previous, source, index, cell = best[key]
         c=copy.deepcopy(c)
         if key.endswith(("500","1000")):
             c["limits"]["mass"]=int(key[1:])
+        if key == "shield":
+            c["limits"]["stray_mt"] = .1
         verify_catalog(server,c)
         path=OUT/(stem+".json")
         payload=json.dumps(c,indent=2,allow_nan=False)+"\n"
         r=server.call("evaluate_config",config=json.loads(payload),auto_size=False)["result"]
-        assert verified(r) and math.isclose(r["wh_kg"],expected,rel_tol=1e-9), (key,source,index)
+        assert verified(r) and math.isclose(r["wh_kg"], previous["wh_kg"], rel_tol=1e-9), (key, source, index)
+        refined = checker(c)
+        assert refined.get("level") == 7, (key, source, index)
+        category = "freeform" if key == "mirror" else key
+        assert passes_refinement(r, refined) and category in categories(c, refined), (key, source, index)
         write_json(path,c)
         assert path.read_text()==payload
         material=[c["sc"]["id"]+" "+str(c["sc"]["temperature"])+" K"]
         material.extend("/".join(sorted({p[k]["id"] for p in r["packs"]})) for k in ("reinforcement","support"))
         rows[key]=dict(file=path.name,family=c["family"],coupling=c["coupling"],materials=material,
                        source=source,trial=index,config_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
-                       **{k:r[k] for k in ("model","feasible","violations","violation_score","mass_kg","wh_kg",
+                       physical_coils=len(r["packs"]), fill=c["fill"], map_cell=cell,
+                       mesh_7={k: refined[k] for k in ("level", "feasible", "mechanical_supported",
+                           "violations", "violation_score", "mass_kg", "wh_kg", "peak_t", "energy_kwh", "energy_j", "field_energy_j",
+                           "field_residual", "virial_residual")},
+                       relative_energy_shift=refined["energy_j"] / r["energy_j"] - 1,
+                       relative_peak_shift=refined["peak_t"] / r["peak_t"] - 1,
+                       **{k:r[k] for k in ("model","level","mechanical_supported","energy_j","field_energy_j","feasible","violations","violation_score","mass_kg","wh_kg",
                          "structural_wh_kg","energy_kwh","peak_t","crushing_ratio","stray_mt",
                          "virial_residual","field_residual","diagnostics")})
     write_json(OUT/"archives/verified_selections.json",rows)
@@ -122,9 +215,17 @@ def render(rows,progress):
     add("# Fluxlab SMES discovery campaign")
     stamp=datetime.datetime.now().astimezone().isoformat(timespec="seconds")
     complete=sum(n==b for n,_,b,_ in progress.values())
-    add(f"Snapshot at {stamp}. The journals contain **{sum(p[0] for p in progress.values()):,}** evolutionary trials and **{sum(p[1] for p in progress.values()):,}** verified feasible results. {complete} of the {len(progress)} started native studies have completed their budgets. The material and field scans add 1,344 evaluations. Rankings below use all scored designs through the last complete generation read from each journal. They are best observed within the searched envelopes.")
+    high_field = read(OUT / "archives/high_field_scan.json")
+    transfer = read(OUT / "archives/transfer_scan.json")
+    scan_count = len(scan) + len(field) + len(high_field) + len(transfer)
+    add(f"Snapshot at {stamp}. The journals contain **{sum(p[0] for p in progress.values()):,}** evolutionary trials and **{sum(p[1] for p in progress.values()):,}** verified feasible results. {complete} of the {len(progress)} started native studies have completed their budgets. The four structured scans add {scan_count:,} cases. Current bracketing, verification replays and MCP pilots are excluded from these counts. Rankings below use all scored designs through the last complete generation read from each journal. They are best observed within the searched envelopes.")
     b,a=rows["B"],rows["A"]
     add(f"The decoupled leader stores **{b['energy_kwh']:,.3f} kWh at {b['wh_kg']:.3f} Wh/kg**. The bonded leader reaches **{a['wh_kg']:.3f} Wh/kg**. These densities use the solver’s magnet assembly mass. All studies use zero added auxiliary mass. Cryogenic plant, power conversion and site infrastructure would require separate mass estimates.")
+    add("The project import (`dae4d73`) and FluxLab 0.2.0 update (`e5fcf61`) precede "
+        "Neon’s handoff (`add96bb`). The handoff report covered 47,848 trials, while the "
+        "restart bundle contains 56,816. This reconstruction resumes those saved generations. "
+        f"The journals record {sum(p[0] for p in progress.values()) - 56816:,} additional native trials. "
+        "[Published handoff](https://github.com/paulrobertdoherty/fluxlab-smes/blob/add96bb/discoveries/REPORT.md)")
     add("## Verified configurations")
     table=["| Config | Family | Coupling | Conductor · band · support | Wh/kg | Structural Wh/kg | kWh | kg | Peak T | χ | Virial K | Closest constraint |",
            "|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|"]
@@ -134,6 +235,17 @@ def render(rows,progress):
     add("\n".join(table))
     add("K divides structural Wh/kg by the selected reinforcement’s safety-adjusted specific tensile strength. χ is the compressive virial divided in magnitude by stored energy. Force-balanced eligibility uses χ ≤ 0.05, then ranks by assembly Wh/kg. Shielded eligibility requires opposing axial currents and ≤ 0.1 mT sampled on a 3 m sphere. Matching study and trial IDs identify designs that win several categories. The 500 kg and 1,000 kg files enforce their category mass limit on import.")
     add(f"All listed files passed MCP `evaluate_config` with auto-sizing off, supported mechanics, an empty solver violation list and a raw violation score of at most {max(r['violation_score'] for r in rows.values()):.2g}. Truss sizing at its allowable can contribute machine-roundoff terms to this scalar. The selection filter caps it at 1e−12. The largest virial residual is {max(r['virial_residual'] for r in rows.values()):.2%} (limit 12%). The largest independent field-energy residual is {max(r['field_residual'] for r in rows.values()):.2%} (limit 10%). File hashes and complete diagnostic breakdowns accompany the selections. [Verification records](archives/verified_selections.json)")
+    add("The production MCP result supplies the ranked Wh/kg. Every selected operating point "
+        "also passes at level 7 with identical installed dimensions and current. The campaign "
+        "applies the solver’s 8% convergence checks for field and energy when the adaptive "
+        "evaluator stops at level 5. Archive counts use native adaptive acceptance.")
+    if "mirror" in rows:
+        r = rows["mirror"]
+        add(f"Config 14 is a mirrored freeform stack with {r['physical_coils']} physical coils. "
+            f"Its zero-based crushing and coil-count bin is {tuple(r['map_cell'])}. "
+            "It is the densest verified mirrored stack with at least three coils among "
+            "published MAP-Elites cells unrepresented by configs 01–13. "
+            f"[MAP-Elites archive](archives/{r['source']}.json)")
     add("## Materials and controlled comparisons")
     add("The primary scan holds winding build at 0.12R, height at 0.25R, turns at 1,000 and support grade at titanium. Each pair was auto-sized at four ampere-turn loadings per metre of radius, across both coupling regimes. "+f"{sum(r['verified'] for r in scan)} of {len(scan)} cases passed. The second scan used carbon bands and supports and varied build, axial aspect ratio and drive. {sum(r['verified'] for r in field)} of {len(field)} passed. Both archives include rejection causes and constraint diagnostics. [Material scan](archives/material_scan.json) · [Field scan](archives/field_scan.json)")
     table=["| Catalog grade | Tensile kJ/kg | Strain limit | Young’s GPa | Compressive MPa | Electrical model |","|---|---:|---:|---:|---:|---|"]
@@ -145,7 +257,8 @@ def render(rows,progress):
                   f"Jₑ₀ {m['je0']/1e9:.3g} GA/m², Bc₂(0) {m['bc2']:g} T, B₀ {m['b0']:g} T")
         table.append(f"| {m['id']} | {m['specificTensileJPerKg']/1000:.2f} | {m['strainLimit']:.2%} | {m['young']/1e9:.3g} | {m['compressive']/1e6:.3g} | {mode} |")
     add("\n".join(table))
-    add("REBCO was evaluated at 15 K and 20 K in the primary scan. The solver returns zero critical current above its measured 8 T endpoint. Nb₃Sn’s analytic critical-field cutoff at 4.2 K is about 26 T. Its current allowance also falls with field and strain. Neither material scan admitted a design above 8 T. Material-grade fits, operating temperatures and measured angular factors are in the catalog snapshot. [Material catalog](studies/material_catalog.json)")
+    add("REBCO was evaluated at 15 K and 20 K in the primary scan. The solver returns zero critical current above its measured 8 T endpoint. Nb₃Sn’s analytic critical-field cutoff at 4.2 K is about 26 T. Its current allowance also falls with field and strain. The two initial scans stayed below 8 T. Broader winding builds in the high-field extension exceeded 8 T. Material-grade fits, operating temperatures and measured angular factors are in the catalog snapshot. [Material catalog](studies/material_catalog.json)")
+    parts.extend(high_field_summary(high_field))
     table=["| R (m) | Coupling | NbTi | Nb₃Sn | REBCO 15 K | REBCO 20 K | MgB₂ |",
            "|---:|---|---:|---:|---:|---:|---:|"]
     for radius in (.2,.5,1.5,5):
@@ -194,6 +307,7 @@ def render(rows,progress):
     add("## Refinement history")
     add("Each entry is the best feasible assembly Wh/kg in a 700-trial round. Each subsequent round starts from the preceding winner. The last column measures the marginal gain from reopening band and support material choices with explicit wall sizing.")
     add("\n".join(density_table))
+    parts.extend(continuation(rows, transfer))
     add("## Studies and reproduction")
     table=["| Native study | Seed | Checkpointed / budget | Verified |","|---|---:|---:|---:|"]
     for name,(n,f,budget,seed) in progress.items():
@@ -208,13 +322,16 @@ def render(rows,progress):
     add('''```bash
 python3 -B discoveries/studies/scan.py
 python3 -B discoveries/studies/field_scan.py
+python3 -B discoveries/studies/field_scan.py --high-field
+python3 -B discoveries/studies/transfer.py
 mkdir -p discoveries/replay
 study=decoupled_compact_tournament
 ./bin/fluxlab-linux-x86_64 evolve "discoveries/studies/$study.json" --checkpoint "discoveries/replay/$study.jsonl" --out "discoveries/replay/$study.json"
 # Resume an interrupted replay
 ./bin/fluxlab-linux-x86_64 evolve "discoveries/studies/$study.json" --resume "discoveries/replay/$study.jsonl" --out "discoveries/replay/$study.json"
 ./bin/fluxlab-linux-x86_64 diagnose discoveries/01_champion_overall_decoupled.json
-python3 -B discoveries/studies/snapshot.py
+cargo build --locked --release --example campaign_mesh
+python3 -B discoveries/studies/snapshot.py --complete --export
 ```''')
     add("The density and Fourier study generator preserves the inputs for each launched run. Fourier origin files identify the parent study and trial. The shield pilot used MCP run_evolution with the shield study, budget 8, population 4 and top_k 2. The bundled executable SHA-256 is `"+hashlib.sha256(BIN.read_bytes()).hexdigest()+"`.")
     tmp=OUT/"REPORT.md.tmp"
@@ -222,14 +339,38 @@ python3 -B discoveries/studies/snapshot.py
     tmp.replace(OUT/"REPORT.md")
 
 
-def snapshot(export=False):
+def require_complete(progress):
+    for path in (OUT / "studies").glob("*.json"):
+        study = read(path)
+        if "config" not in study or "budget" not in study:
+            continue
+        name = path.stem
+        if name not in progress or progress[name][0] != study["budget"]:
+            raise RuntimeError(f"Complete the journal for {name} before publishing")
+        report = read(OUT / f"archives/{name}.json")
+        if report["cancelled"] or report["evaluated"] != study["budget"] or report["feasible"] != progress[name][1]:
+            raise RuntimeError(f"Complete the report for {name} before publishing")
+
+
+def snapshot(export=False, complete=False):
     server=Fluxlab()
     try:
-        best,progress=gather(server)
-        rows=save(best,server)
-        render(rows,progress)
+        server.call("list_materials")
+        with mesh_reader() as checker:
+            best, progress = gather(server, checker)
+            if complete:
+                require_complete(progress)
+            missing = FILES.keys() - best.keys()
+            if missing:
+                raise RuntimeError(f"Missing verified finalists: {', '.join(sorted(missing))}")
+            rows = save(best, server, checker)
+        render(rows, progress)
         if export:
-            server.call("export_to_workspace",config=read(OUT/rows["B"]["file"]))
+            config = read(OUT / rows["B"]["file"])
+            result = server.call("export_to_workspace", config=config)
+            from pathlib import Path
+            if read(Path(result["path"])) != config:
+                raise ValueError("Workspace export differs from design 01")
     finally:
         server.close()
 
@@ -239,6 +380,7 @@ if __name__ == "__main__":
     parser.add_argument("--export",action="store_true")
     parser.add_argument("--after-runs",action="store_true",
                         help="Publish again when all scheduled study archives have been written")
+    parser.add_argument("--complete", action="store_true", help="Require every native budget")
     args=parser.parse_args()
     if args.after_runs:
         broad={f"{c}_{s}_{a}" for c in ("bonded","decoupled") for s in ("compact","utility")
@@ -257,4 +399,4 @@ if __name__ == "__main__":
             if now!=done and now!=expected:
                 snapshot()
             done=now
-    snapshot(args.export)
+    snapshot(args.export, args.complete)
