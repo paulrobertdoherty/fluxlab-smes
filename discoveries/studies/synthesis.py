@@ -27,8 +27,21 @@ def high_field_summary(records):
     ]
 
 
+def comparison(rows):
+    baseline = read(OUT / "studies/handoff_champions.json")
+    table = ["| Category | Handoff Wh/kg | Completed Wh/kg | Change | Winning study |",
+             "|---|---:|---:|---:|---|"]
+    for key, ref in baseline["champions"].items():
+        result = rows[key]
+        density = result["wh_kg"]
+        table.append(f"| {result['file'].removesuffix('.json')} | {ref['wh_kg']:.4f} | "
+                     f"{density:.4f} | {density/ref['wh_kg'] - 1:+.2%} | `{result['source']}` |")
+    return "\n".join(table)
+
+
 def continuation(rows, transfer):
-    parts = ["## Transfer and operating-point refinements",
+    parts = ["## Change from Neon’s handoff", comparison(rows),
+             "## Transfer and operating-point refinements",
              f"{sum(r['verified'] for r in transfer)} of {len(transfer)} matched transfers passed. "
              "Four archived single windings were scaled to utility size or toward 96% of each mass cap. "
              "The transfer scan changed coupling, conductor, support and drive. The next six CMA-ES "
@@ -47,6 +60,30 @@ def continuation(rows, transfer):
                   "bracketed current at fixed installed wall dimensions. Packing rounds tested the "
                   "opposite coupling’s parent geometry and varied the fraction of winding pack occupied "
                   "by conductor. Compact proposals were scaled toward 99.5% of the mass cap.",
+                  "\n".join(table)])
+    low_fill = []
+    for mode in ("bonded", "decoupled"):
+        arc = read(OUT / f"archives/low_fill_{mode}.json")
+        winners = [arc["trials"][i]["wh_kg"] for i in arc["round_winners"]]
+        low_fill.append(f"[{mode}](archives/low_fill_{mode}.json) " +
+                        ", ".join(f"{density:.4f}" for density in winners))
+    parts.append("At 10 m winding radius, four final rounds jointly varied fill, winding "
+                 "height, radial build, band and former thickness, with 96 proposed geometries per "
+                 "round and track. Rebracketing current at fixed mesh gave these round leaders "
+                 "in Wh/kg. " + ". ".join(low_fill) + ".")
+    table = ["| Utility current trim | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 | Round 6 |",
+             "|---|---:|---:|---:|---:|---:|---:|"]
+    for mode in ("bonded", "decoupled"):
+        name = f"current_trim_{mode}"
+        arc = read(OUT / f"archives/{name}.json")
+        winners = [arc["trials"][i] for i in arc["round_winners"]]
+        table.append(f"| [{mode}](archives/{name}.json) | " +
+                     " | ".join(f"{r['wh_kg']:.4f}" for r in winners) + " |")
+    parts.extend(["The densest native proposals from both 10,000-trial utility packing searches "
+                  "exceeded the former buckling limit on the fixed mesh. The decoupled proposal "
+                  "also exceeded stress and strain limits. Six follow-up rounds adjusted current "
+                  "against the fixed-mesh constraints while varying fill, winding dimensions and "
+                  "wall thickness. The table gives accepted assembly Wh/kg at each round.",
                   "\n".join(table)])
     control = read(OUT / "archives/packing_decoupled_utility.json")["fixed_winding_control"]
     old = next(r for r in control if r["fill"] == .72)
@@ -67,4 +104,23 @@ def continuation(rows, transfer):
                  f"at {rows['high_field']['peak_t']:.3f} T. Restricting the conductor to Nb₃Sn gives "
                  f"{rows['high_nb3sn']['wh_kg']:.4f} Wh/kg at {rows['high_nb3sn']['peak_t']:.3f} T. "
                  "Both checks use the nominal installed current on the production and level-7 meshes.")
+    table = ["| Follow-up | Starting study or seed | Accepted / trials | Best retained Wh/kg |",
+             "|---|---|---:|---:|"]
+    for path in sorted((OUT / "studies").glob("*_origin.json")):
+        name = path.name.removesuffix("_origin.json")
+        arc_path = OUT / f"archives/{name}.json"
+        if not arc_path.is_file():
+            continue
+        origin, archive = read(path), read(arc_path)
+        if archive["cancelled"]:
+            continue
+        parent = origin.get("seed_file") or f"{origin['study']} trial {origin['trial']}"
+        # The native archive uses its adaptive acceptance criterion.
+        best = max((c["result"]["wh_kg"] for c in archive["candidates"]), default=None)
+        value = f"{best:.4f}" if best is not None else "—"
+        table.append(f"| [{name}](archives/{name}.json) | {parent} | {archive['feasible']:,} / "
+                     f"{archive['evaluated']:,} | {value} |")
+    parts.extend(["The following searches used saved parent operating points. The final column "
+                  "uses native adaptive verification and the numbered designs also require the "
+                  "independent fixed-mesh check.", "\n".join(table)])
     return parts

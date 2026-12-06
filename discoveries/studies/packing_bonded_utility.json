@@ -1,0 +1,34 @@
+{
+  "algorithm": "fixed_mesh_current_bracketing",
+  "coupling": "bonded",
+  "mass_cap_kg": null,
+  "parents": [
+    {
+      "study": "operating_bonded_utility",
+      "trial": 117
+    }
+  ],
+  "steps": [
+    0.32,
+    0.22,
+    0.15,
+    0.09,
+    0.05
+  ],
+  "current_bisections": 10,
+  "fills": [
+    0.05,
+    0.1,
+    0.15,
+    0.25,
+    0.35,
+    0.5,
+    0.72,
+    0.85,
+    0.95
+  ],
+  "alternate_parent": {
+    "study": "operating_decoupled_utility",
+    "trial": 99
+  }
+}

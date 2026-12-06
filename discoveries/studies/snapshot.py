@@ -134,7 +134,7 @@ def gather(server, checker):
                         select(best, t["config"], t["result"], journal.stem, t["trial"]["id"], checker)
                         f += 1
         progress[journal.stem] = n, f, study["budget"], study["seed"]
-    for prefix in ("operating", "packing"):
+    for prefix in ("operating", "packing", "current_trim", "low_fill"):
         for path in sorted((OUT / "archives").glob(f"{prefix}_*.json")):
             for trial in read(path)["trials"]:
                 c = trial.get("config")
@@ -213,12 +213,13 @@ def render(rows,progress):
     parts=[]
     add=parts.append
     add("# Fluxlab SMES discovery campaign")
-    stamp=datetime.datetime.now().astimezone().isoformat(timespec="seconds")
     complete=sum(n==b for n,_,b,_ in progress.values())
     high_field = read(OUT / "archives/high_field_scan.json")
     transfer = read(OUT / "archives/transfer_scan.json")
     scan_count = len(scan) + len(field) + len(high_field) + len(transfer)
-    add(f"Snapshot at {stamp}. The journals contain **{sum(p[0] for p in progress.values()):,}** evolutionary trials and **{sum(p[1] for p in progress.values()):,}** verified feasible results. {complete} of the {len(progress)} started native studies have completed their budgets. The four structured scans add {scan_count:,} cases. Current bracketing, verification replays and MCP pilots are excluded from these counts. Rankings below use all scored designs through the last complete generation read from each journal. They are best observed within the searched envelopes.")
+    status = ("Completed campaign." if complete == len(progress) else
+              f"Snapshot at {datetime.datetime.now().astimezone().isoformat(timespec='seconds')}.")
+    add(f"{status} The journals contain **{sum(p[0] for p in progress.values()):,}** evolutionary trials and **{sum(p[1] for p in progress.values()):,}** verified feasible results. {complete} of the {len(progress)} started native studies have completed their budgets. The four structured scans add {scan_count:,} cases. Current bracketing, verification replays and MCP pilots are excluded from these counts. Rankings below use all scored designs through the last complete generation read from each journal. They are best observed within the searched envelopes.")
     b,a=rows["B"],rows["A"]
     add(f"The decoupled leader stores **{b['energy_kwh']:,.3f} kWh at {b['wh_kg']:.3f} Wh/kg**. The bonded leader reaches **{a['wh_kg']:.3f} Wh/kg**. These densities use the solver’s magnet assembly mass. All studies use zero added auxiliary mass. Cryogenic plant, power conversion and site infrastructure would require separate mass estimates.")
     add("The project import (`dae4d73`) and FluxLab 0.2.0 update (`e5fcf61`) precede "
@@ -239,6 +240,12 @@ def render(rows,progress):
         "also passes at level 7 with identical installed dimensions and current. The campaign "
         "applies the solver’s 8% convergence checks for field and energy when the adaptive "
         "evaluator stops at level 5. Archive counts use native adaptive acceptance.")
+    add(f"Across {len(rows)} exported files, the largest absolute energy shift was "
+        f"{max(abs(r['relative_energy_shift']) for r in rows.values()):.2%} and the largest "
+        f"peak-field shift was {max(abs(r['relative_peak_shift']) for r in rows.values()):.2%}. "
+        f"At level 7 the maximum virial residual was {max(r['mesh_7']['virial_residual'] for r in rows.values()):.2%} "
+        f"and the maximum field-energy residual was {max(r['mesh_7']['field_residual'] for r in rows.values()):.2%}. "
+        "Every fixed-mesh evaluation returned an empty violation list.")
     if "mirror" in rows:
         r = rows["mirror"]
         add(f"Config 14 is a mirrored freeform stack with {r['physical_coils']} physical coils. "
@@ -333,7 +340,7 @@ study=decoupled_compact_tournament
 cargo build --locked --release --example campaign_mesh
 python3 -B discoveries/studies/snapshot.py --complete --export
 ```''')
-    add("The density and Fourier study generator preserves the inputs for each launched run. Fourier origin files identify the parent study and trial. The shield pilot used MCP run_evolution with the shield study, budget 8, population 4 and top_k 2. The bundled executable SHA-256 is `"+hashlib.sha256(BIN.read_bytes()).hexdigest()+"`.")
+    add("The density and Fourier study generator preserves the inputs for each launched run. Fourier origin files identify the parent study and trial. The shield pilot used MCP run_evolution with the shield study, budget 8, population 4 and top_k 2. The bundled executable SHA-256 is `"+hashlib.sha256(BIN.read_bytes()).hexdigest()+"`. [Restore journals and reproduce individual refinements](RESUME.md)")
     tmp=OUT/"REPORT.md.tmp"
     tmp.write_text("\n\n".join(parts)+"\n")
     tmp.replace(OUT/"REPORT.md")

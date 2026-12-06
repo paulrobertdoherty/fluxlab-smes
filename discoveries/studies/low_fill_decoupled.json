@@ -1,0 +1,32 @@
+{
+  "coupling": "decoupled",
+  "algorithm": "seeded_fixed_mesh_pattern_search",
+  "parents": [
+    {
+      "study": "current_trim_decoupled",
+      "trial": 121
+    },
+    {
+      "study": "utility_packing_decoupled",
+      "trial": 9932
+    },
+    {
+      "study": "utility_packing_decoupled",
+      "trial": 9973
+    },
+    {
+      "study": "utility_packing_decoupled",
+      "trial": 9975
+    }
+  ],
+  "radius_m": 10,
+  "relative_widths": [
+    0.25,
+    0.13,
+    0.065,
+    0.0325
+  ],
+  "proposals_per_round": 96,
+  "current_bisections": 10,
+  "seed": 70200
+}

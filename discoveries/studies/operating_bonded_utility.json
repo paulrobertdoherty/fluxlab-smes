@@ -1,0 +1,39 @@
+{
+  "algorithm": "fixed_mesh_current_bracketing",
+  "coupling": "bonded",
+  "mass_cap_kg": null,
+  "parents": [
+    {
+      "study": "density_bonded_utility_r4",
+      "trial": 555
+    },
+    {
+      "study": "density_bonded_utility_r4",
+      "trial": 374
+    },
+    {
+      "study": "density_bonded_utility_r4",
+      "trial": 0
+    },
+    {
+      "study": "transfer_bonded_utility",
+      "trial": 0
+    },
+    {
+      "study": "transfer_bonded_utility",
+      "trial": 2383
+    },
+    {
+      "study": "transfer_bonded_utility",
+      "trial": 2382
+    }
+  ],
+  "steps": [
+    0.32,
+    0.22,
+    0.15,
+    0.09,
+    0.05
+  ],
+  "current_bisections": 10
+}

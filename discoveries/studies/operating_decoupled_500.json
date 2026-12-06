@@ -1,0 +1,27 @@
+{
+  "algorithm": "fixed_mesh_current_bracketing",
+  "coupling": "decoupled",
+  "mass_cap_kg": 500,
+  "parents": [
+    {
+      "study": "transfer_decoupled_500",
+      "trial": 2011
+    },
+    {
+      "study": "transfer_decoupled_500",
+      "trial": 1962
+    },
+    {
+      "study": "transfer_decoupled_500",
+      "trial": 2362
+    }
+  ],
+  "steps": [
+    0.32,
+    0.22,
+    0.15,
+    0.09,
+    0.05
+  ],
+  "current_bisections": 10
+}

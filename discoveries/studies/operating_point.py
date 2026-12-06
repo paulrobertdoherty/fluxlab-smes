@@ -2,7 +2,7 @@
 import argparse
 import itertools
 
-from mesh import mesh_reader, mesh_seven, passes_refinement
+from mesh import mesh_reader, passes_refinement
 from refine import bound, read
 from scan import Fluxlab, OUT, verified, write_json
 from transfer import dimensions_bounds, installed, rescale, TRACKS, SIZES
@@ -110,6 +110,17 @@ def control(center, server, evaluate):
     return rows
 
 
+def study_input(mode, size, packing, parents):
+    spec = dict(algorithm="fixed_mesh_current_bracketing", coupling=mode,
+                mass_cap_kg=None if size == "utility" else int(size),
+                parents=parents, steps=STEPS, current_bisections=10)
+    if packing:
+        peer = "decoupled" if mode == "bonded" else "bonded"
+        spec.update(fills=FILLS, alternate_parent=dict(
+            study=f"operating_{peer}_{size}", trial=previous(peer, size)["id"]))
+    return spec
+
+
 def run(mode, size, packing):
     name = f"{mode}_{size}"
     cap = None if size == "utility" else int(size)
@@ -126,6 +137,9 @@ def run(mode, size, packing):
                 if cap is None:
                     c = rescale(c, 9.5 / c["radius"])
                 centers.append((source, trial["id"], c))
+    prefix = "packing" if packing else "operating"
+    parents = [{"study": source, "trial": idx} for source, idx, _ in centers]
+    write_json(OUT / f"studies/{prefix}_{name}.json", study_input(mode, size, packing, parents))
     server = Fluxlab()
     trials, winners, calls = [], [], 0
     extra = {}
@@ -173,10 +187,9 @@ def run(mode, size, packing):
     finally:
         server.close()
 
-    prefix = "packing" if packing else "operating"
     write_json(OUT / f"archives/{prefix}_{name}.json",
-               dict(parents=[{"study": source, "trial": idx} for source, idx, _ in centers],
-                    steps=STEPS, mesh_evaluations=calls, round_winners=winners, trials=trials, **extra))
+               dict(parents=parents, steps=STEPS, mesh_evaluations=calls,
+                    round_winners=winners, trials=trials, **extra))
     if packing and size == "utility":
         bounds = dimensions_bounds(center, (("radius", .90, 1.18), ("height", .65, 1.45),
                                    ("build", .57, 1.65), ("current", .75, 1.27),
