@@ -47,6 +47,21 @@ def continuation(rows, transfer):
              "The transfer scan changed coupling, conductor, support and drive. The next six CMA-ES "
              "studies varied dimensions and current around the strongest feasible transfers. "
              "[Matched transfers](archives/transfer_scan.json)"]
+    broad = []
+    for mode in ("bonded", "decoupled"):
+        for algorithm in ("tournament", "map_elites"):
+            path = OUT / f"archives/{mode}_utility_{algorithm}.json"
+            if path.is_file():
+                archive = read(path)
+                if not archive["cancelled"]:
+                    broad.append((archive["evaluated"], archive["feasible"], set(archive["family_champions"])))
+    if len(broad) == 4:
+        families = ", ".join(sorted(set.union(*(entry[2] for entry in broad))))
+        parts.append(f"The four utility tournaments and MAP-Elites runs admitted {sum(r[1] for r in broad):,} "
+                     f"of {sum(r[0] for r in broad):,} native trials. Their family archives represented "
+                     f"{families}. The architecture follow-ups used common-mesh screening across the four "
+                     "journals to select starting points for Fourier contours, space curves, discrete "
+                     "toroids and mirrored multicoil windings.")
     table = ["| Class | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 | Final fill |",
              "|---|---:|---:|---:|---:|---:|---:|"]
     for prefix in ("operating", "packing"):
@@ -123,4 +138,13 @@ def continuation(rows, transfer):
     parts.extend(["The following searches used saved parent operating points. The final column "
                   "uses native adaptive verification and the numbered designs also require the "
                   "independent fixed-mesh check.", "\n".join(table)])
+    if (OUT / "archives/installed_drive_toroidal_r2.json").exists():
+        parts.append("The first mirrored-stack refinements rejected all 640 proposals because their "
+                     "per-coil currents lay outside a bound centered on the global current. In the "
+                     "independently driven curve and toroid, the same global bound clipped the operating "
+                     "currents. Two additional rounds per family retained the installed walls and "
+                     "varied each coil’s own current about its verified parent value. The original "
+                     "and corrected input bounds, seeds and full trial reports are retained. "
+                     "[Mirrored input](studies/installed_drive_mirror_r1.json) · "
+                     "[Original rejections](archives/utility_refine_mirror_r1.json)")
     return parts

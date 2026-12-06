@@ -2,6 +2,7 @@
 import argparse
 from copy import deepcopy
 import itertools
+import json
 
 from mesh import mesh_reader, passes_refinement
 from refine import bound, evolve, read
@@ -39,8 +40,21 @@ def fixed_field_study(material):
     evolve(name, study)
 
 
+def utility_candidates(archive, name):
+    entries = list(archive["family_champions"].values())
+    entries.extend(slot["candidate"] for slot in archive["archive"])
+    yield from sorted(entries, key=lambda item: item["result"]["wh_kg"], reverse=True)
+    # The densest adaptive archive member can fail level 7 while a runner-up passes.
+    with (OUT / f"checkpoints/{name}.jsonl").open() as journal:
+        next(journal)
+        for line in journal:
+            for trial in json.loads(line):
+                if trial["result"] and verified(trial["result"]):
+                    yield dict(id=trial["trial"]["id"], config=trial["config"], result=trial["result"])
+
+
 def broad_seeds():
-    """Pick the densest common-mesh contender per architecture in the four utility archives."""
+    """Pick the densest common-mesh contender per architecture in the four utility studies."""
     best = {}
     with mesh_reader() as mesh:
         for mode, algorithm in itertools.product(("bonded", "decoupled"), ("map_elites", "tournament")):
@@ -48,9 +62,7 @@ def broad_seeds():
             archive = read(OUT / f"archives/{name}.json")
             if archive["cancelled"] or archive["evaluated"] != archive["search"]["budget"]:
                 raise ValueError(f"Finish {name} before selecting follow-up seeds")
-            entries = list(archive["family_champions"].values())
-            entries.extend(slot["candidate"] for slot in archive["archive"])
-            for entry in sorted(entries, key=lambda item: item["result"]["wh_kg"], reverse=True):
+            for entry in utility_candidates(archive, name):
                 c, r = entry["config"], entry["result"]
                 key = c["family"]
                 if key == "freeform":
@@ -121,11 +133,52 @@ def architecture_studies():
         server.close()
 
 
+def installed_drive_studies():
+    """Keep independent pose currents centered on the installed operating point."""
+    server = Fluxlab()
+    try:
+        with mesh_reader() as mesh:
+            for index, family in enumerate(("curve_3d", "mirror", "toroidal")):
+                initial = f"utility_refine_{family}_r1"
+                c = read(OUT / f"studies/{initial}.json")["config"]
+                origin = read(OUT / f"studies/{initial}_origin.json")
+                topology = read(OUT / f"studies/{origin['study']}.json")["topology"]
+                native = server.call("evaluate_config", config=c, auto_size=False)["result"]
+                assert verified(native) and passes_refinement(native, mesh(c))
+                for stage, width in enumerate((.08, .035), 1):
+                    name = f"installed_drive_{family}_r{stage}"
+                    bounds = [b for b in architecture_bounds(family, c, width)
+                              if b["key"] != "current" and not b["key"].endswith(".current")]
+                    for i, pose in enumerate(c["poses"]):
+                        current = pose["current"] if pose["current"] is not None else c["current"]
+                        bounds.append(bound(f"pose.{i}.current", max(.001, current*(1-width)),
+                                            min(1e7, current*(1+width))))
+                    study = dict(config=c, bounds=bounds, topology=topology, algorithm="cmaes",
+                                 auto_size=False, goal="wh_kg", seed=70400 + 10*index + stage,
+                                 budget=32 if family == "curve_3d" else 320,
+                                 population=8 if family == "curve_3d" else 20, top_k=12)
+                    write_json(OUT / f"studies/{name}_origin.json", dict(origin, native_wh_kg=native["wh_kg"]))
+                    archive = evolve(name, study)
+                    for entry in archive["candidates"]:
+                        candidate = entry["config"]
+                        result = server.call("evaluate_config", config=candidate, auto_size=False)["result"]
+                        if (verified(result) and result["wh_kg"] > native["wh_kg"] and
+                                passes_refinement(result, mesh(candidate))):
+                            c, native = candidate, result
+                            origin = dict(study=name, trial=entry["id"])
+                            break
+    finally:
+        server.close()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("basin", choices=("high-field","architectures"))
-    if parser.parse_args().basin == "architectures":
+    parser.add_argument("basin", choices=("high-field","architectures","installed-drives"))
+    basin = parser.parse_args().basin
+    if basin == "architectures":
         architecture_studies()
+    elif basin == "installed-drives":
+        installed_drive_studies()
     else:
         for grade in ("nbti", "nb3sn"):
             fixed_field_study(grade)

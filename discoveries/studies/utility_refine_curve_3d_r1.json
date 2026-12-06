@@ -1,0 +1,259 @@
+{
+  "config": {
+    "coupling": "decoupled",
+    "curves": [
+      {
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "u": [
+          [
+            2.2,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "v": [
+          [
+            0.0,
+            2.2,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      }
+    ],
+    "rotational_symmetry": 1,
+    "clearance": 0.0,
+    "min_bend_radius": 0.0,
+    "strand_thickness": 0.0001,
+    "mirror_z": false,
+    "mirror_reverse": false,
+    "pitch_number": 2,
+    "plate_thickness": 0.0001,
+    "family": "curve_3d",
+    "count": 1,
+    "radius": 0.45,
+    "build": 0.23019359850529172,
+    "height": 0.06,
+    "gap": 0.264,
+    "turns": 1000,
+    "current": 160.0,
+    "connection": "independent",
+    "band": 0.033,
+    "former": 0.08800000000000001,
+    "fill": 0.72,
+    "prestress_mpa": 0.0,
+    "auxiliary_mass": 0.0,
+    "major_radius": 17.0,
+    "safety": 1.5,
+    "concentration": 1.25,
+    "sc": {
+      "id": "nb3sn",
+      "name": "Nb\u2083Sn",
+      "density": 8500.0,
+      "tensile": 215000000.0,
+      "compressive": 185000000.0,
+      "young": 100000000000.0,
+      "transverseYoung": 65000000000.0,
+      "transverseTensile": 65000000.0,
+      "transverseCompressive": 150000000.0,
+      "shear": 55000000.0,
+      "poisson": 0.3,
+      "strainLimit": 0.0025,
+      "alpha": 1.2e-05,
+      "temperature": 4.2,
+      "tc": 18.0,
+      "bc2": 27.6,
+      "je0": 2000000000.0,
+      "b0": 5.0,
+      "anisotropy": 1.0,
+      "referenceTemperature": 4.2,
+      "curve": null,
+      "note": "Bronze-route composite. The zero-strain critical-field parameters come from the CERN example. Axial strain tolerance and mechanical properties require conductor-specific data.",
+      "provenance": {
+        "alpha": "assumption",
+        "anisotropy": "assumption",
+        "b0": "assumption",
+        "bc2": "cern",
+        "compressive": "assumption",
+        "density": "assumption",
+        "je0": "assumption",
+        "poisson": "assumption",
+        "referenceTemperature": "assumption",
+        "shear": "assumption",
+        "strainLimit": "assumption",
+        "tc": "cern",
+        "temperature": "assumption",
+        "tensile": "assumption",
+        "transverseCompressive": "assumption",
+        "transverseTensile": "assumption",
+        "transverseYoung": "assumption",
+        "young": "assumption"
+      },
+      "source": "CERN \u00b7 Supercon"
+    },
+    "reinforcement": {
+      "id": "carbon",
+      "name": "Carbon fiber composite",
+      "density": 1570.0,
+      "tensile": 2724000000.0,
+      "compressive": 1690000000.0,
+      "young": 164000000000.0,
+      "transverseYoung": 12000000000.0,
+      "transverseTensile": 64000000.0,
+      "transverseCompressive": 150000000.0,
+      "shear": 120000000.0,
+      "poisson": 0.32,
+      "strainLimit": 0.008,
+      "alpha": -3e-07,
+      "temperature": 0.0,
+      "tc": 0.0,
+      "bc2": 0.0,
+      "je0": 0.0,
+      "b0": 0.0,
+      "anisotropy": 0.0,
+      "referenceTemperature": 0.0,
+      "curve": null,
+      "note": "Unidirectional tape. Fibres follow the hoop in the band. The data sheet reports typical dry 25 \u00b0C values. Transverse compression and operating strain limit are assumed.",
+      "provenance": {
+        "alpha": "assumption",
+        "compressive": "im7",
+        "density": "im7",
+        "poisson": "assumption",
+        "shear": "im7",
+        "strainLimit": "assumption",
+        "tensile": "im7",
+        "transverseCompressive": "assumption",
+        "transverseTensile": "im7",
+        "transverseYoung": "im7",
+        "young": "im7"
+      },
+      "source": "Hexcel \u00b7 IM7/8552"
+    },
+    "support": {
+      "id": "stainless",
+      "name": "Stainless steel",
+      "density": 8000.0,
+      "tensile": 240000000.0,
+      "compressive": 240000000.0,
+      "young": 200000000000.0,
+      "transverseYoung": 200000000000.0,
+      "transverseTensile": 240000000.0,
+      "transverseCompressive": 240000000.0,
+      "shear": 138000000.0,
+      "poisson": 0.3,
+      "strainLimit": 0.003,
+      "alpha": 1.6e-05,
+      "temperature": 0.0,
+      "tc": 0.0,
+      "bc2": 0.0,
+      "je0": 0.0,
+      "b0": 0.0,
+      "anisotropy": 0.0,
+      "referenceTemperature": 0.0,
+      "curve": null,
+      "note": "316L/4404 cold-rolled strip. Room-temperature proof stress sets the metal tensile threshold. Equal transverse properties and compression yield are isotropic approximations.",
+      "provenance": {
+        "alpha": "316l",
+        "compressive": "assumption",
+        "density": "316l",
+        "poisson": "assumption",
+        "shear": "assumption",
+        "strainLimit": "assumption",
+        "tensile": "316l",
+        "transverseCompressive": "assumption",
+        "transverseTensile": "assumption",
+        "transverseYoung": "assumption",
+        "young": "316l"
+      },
+      "source": "Outokumpu \u00b7 316L"
+    },
+    "limits": {
+      "mass": null,
+      "diameter": 40.0,
+      "height": null,
+      "min_kwh": null,
+      "stray_mt": null,
+      "probe_radius": 35.0
+    },
+    "poses": [
+      {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "tilt": 0.0,
+        "azimuth": 0.0,
+        "reverse": false,
+        "current": 2057.149026979459,
+        "radius": null,
+        "build": null,
+        "turns": null,
+        "height": null,
+        "band": null,
+        "former": null,
+        "prestress_mpa": null,
+        "reinforcement": null,
+        "support": null
+      }
+    ]
+  },
+  "bounds": [
+    {
+      "key": "current",
+      "min": 147.20000000000002,
+      "max": 172.8,
+      "steps": 5
+    },
+    {
+      "key": "curves.0.u.0.0",
+      "min": 2.0240000000000005,
+      "max": 2.3760000000000003,
+      "steps": 5
+    },
+    {
+      "key": "curves.0.v.0.1",
+      "min": 2.0240000000000005,
+      "max": 2.3760000000000003,
+      "steps": 5
+    }
+  ],
+  "algorithm": "cmaes",
+  "auto_size": true,
+  "goal": "wh_kg",
+  "seed": 70011,
+  "budget": 24,
+  "population": 8,
+  "top_k": 12
+}
