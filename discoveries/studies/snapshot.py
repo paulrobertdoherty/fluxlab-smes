@@ -68,27 +68,29 @@ def select(best, config, native, name, index, checker):
             best[key] = config, native, name, index, map_cell(native)
 
 
-def add_mirrored_niche(best, checker):
+def track_mirrored(mirrored, config, native, name, index, checker):
+    if config["family"] != "freeform" or not config["mirror_z"] or len(native["packs"]) < 3:
+        return
+    cell = map_cell(native)
+    if cell in mirrored and order(native) <= order(mirrored[cell][1]):
+        return
+    fixed = mesh_seven(checker, config, native)
+    if passes_refinement(native, fixed) and map_cell(fixed) == cell:
+        mirrored[cell] = config, native, name, index, cell
+
+
+def add_mirrored_niche(best, mirrored):
     occupied = {item[4] for item in best.values()}
-    options = []
+    cells = set()
     for path in sorted((OUT / "archives").glob("*_map_elites.json")):
-        for slot in read(path)["archive"]:
-            cell = slot["x"], slot["y"]
-            candidate = slot["candidate"]
-            config, native = candidate["config"], candidate["result"]
-            if (cell not in occupied and config["family"] == "freeform" and config["mirror_z"]
-                    and len(native["packs"]) >= 3 and verified(native)):
-                options.append((candidate, path.stem, cell))
-    for item, name, cell in sorted(options, key=lambda row: order(row[0]["result"]), reverse=True):
-        config, native = item["config"], item["result"]
-        refined = mesh_seven(checker, config, native)
-        if passes_refinement(native, refined) and map_cell(refined) == cell:
-            best["mirror"] = config, native, name, item["id"], cell
-            return
+        cells.update((slot["x"], slot["y"]) for slot in read(path)["archive"])
+    options = [mirrored[cell] for cell in sorted(cells - occupied) if cell in mirrored]
+    if options:
+        best["mirror"] = max(options, key=lambda candidate: order(candidate[1]))
 
 
 def gather(server, checker):
-    best, progress = {}, {}
+    best, progress, mirrored = {}, {}, {}
     field_rows = read(OUT / "archives/high_field_scan.json")
     for kind in ("scan", "field", "high_field"):
         path = OUT / f"studies/{kind}_selections.json"
@@ -132,6 +134,7 @@ def gather(server, checker):
                     n += 1
                     if t["result"] and verified(t["result"]):
                         select(best, t["config"], t["result"], journal.stem, t["trial"]["id"], checker)
+                        track_mirrored(mirrored, t["config"], t["result"], journal.stem, t["trial"]["id"], checker)
                         f += 1
         progress[journal.stem] = n, f, study["budget"], study["seed"]
     for prefix in ("operating", "packing", "current_trim", "low_fill"):
@@ -141,7 +144,7 @@ def gather(server, checker):
                 if c:
                     native = server.call("evaluate_config", config=c, auto_size=False)["result"]
                     select(best, c, native, path.stem, trial["id"], checker)
-    add_mirrored_niche(best, checker)
+    add_mirrored_niche(best, mirrored)
     return best, progress
 
 
@@ -187,6 +190,8 @@ def save(best, server, checker):
         assert refined.get("level") == 7, (key, source, index)
         category = "freeform" if key == "mirror" else key
         assert passes_refinement(r, refined) and category in categories(c, refined), (key, source, index)
+        if key == "mirror":
+            assert c["mirror_z"] and len(refined["packs"]) >= 3 and map_cell(refined) == cell
         write_json(path,c)
         assert path.read_text()==payload
         material=[c["sc"]["id"]+" "+str(c["sc"]["temperature"])+" K"]
@@ -220,6 +225,27 @@ def render(rows,progress):
     status = ("Completed campaign." if complete == len(progress) else
               f"Snapshot at {datetime.datetime.now().astimezone().isoformat(timespec='seconds')}.")
     add(f"{status} The journals contain **{sum(p[0] for p in progress.values()):,}** evolutionary trials and **{sum(p[1] for p in progress.values()):,}** verified feasible results. {complete} of the {len(progress)} started native studies have completed their budgets. The four structured scans add {scan_count:,} cases. Current bracketing, verification replays and MCP pilots are excluded from these counts. Rankings below use all scored designs through the last complete generation read from each journal. They are best observed within the searched envelopes.")
+    counts = [("Native evolutionary trials", sum(p[0] for p in progress.values()),
+               sum(p[1] for p in progress.values()))]
+    for label, records in (("Material scan", scan), ("Field scan", field),
+                           ("High-field scan", high_field), ("Matched transfers", transfer)):
+        counts.append((label, len(records), sum(r["verified"] for r in records)))
+    for prefix, label in (("operating", "Operating-point refinements"), ("packing", "Packing refinements"),
+                          ("current_trim", "Current trim"), ("low_fill", "Joint low-fill refinements")):
+        count = admitted = 0
+        for path in (OUT / "archives").glob(f"{prefix}_*.json"):
+            trials = read(path)["trials"]
+            count += len(trials)
+            admitted += sum("config" in trial for trial in trials)
+        counts.append((label, count, admitted))
+    table = ["| Search or scan | Proposals | Feasible |", "|---|---:|---:|"]
+    table.extend(f"| {label} | {count:,} | {admitted:,} |" for label, count, admitted in counts)
+    table.append(f"| **Total** | **{sum(n for _, n, _ in counts):,}** | "
+                 f"**{sum(f for _, _, f in counts):,}** |")
+    add("\n".join(table))
+    add("The table counts each proposal once per study, including repeated centers. Native trials "
+        "and the scans use production adaptive acceptance. A proposal in the last four rows counts "
+        "as feasible when current bracketing finds an operating point passing both meshes.")
     b,a=rows["B"],rows["A"]
     add(f"The decoupled leader stores **{b['energy_kwh']:,.3f} kWh at {b['wh_kg']:.3f} Wh/kg**. The bonded leader reaches **{a['wh_kg']:.3f} Wh/kg**. These densities use the solver’s magnet assembly mass. All studies use zero added auxiliary mass. Cryogenic plant, power conversion and site infrastructure would require separate mass estimates.")
     add("The project import (`dae4d73`) and FluxLab 0.2.0 update (`e5fcf61`) precede "
@@ -250,9 +276,10 @@ def render(rows,progress):
         r = rows["mirror"]
         add(f"Config 14 is a mirrored freeform stack with {r['physical_coils']} physical coils. "
             f"Its zero-based crushing and coil-count bin is {tuple(r['map_cell'])}. "
-            "It is the densest verified mirrored stack with at least three coils among "
-            "published MAP-Elites cells unrepresented by configs 01–13. "
-            f"[MAP-Elites archive](archives/{r['source']}.json)")
+            "It is the densest verified mirrored stack with at least three coils in a populated "
+            "MAP-Elites cell unrepresented by the other numbered designs. The search included "
+            "all native journals and their refinements. "
+            f"[Winning study](archives/{r['source']}.json)")
     add("## Materials and controlled comparisons")
     add("The primary scan holds winding build at 0.12R, height at 0.25R, turns at 1,000 and support grade at titanium. Each pair was auto-sized at four ampere-turn loadings per metre of radius, across both coupling regimes. "+f"{sum(r['verified'] for r in scan)} of {len(scan)} cases passed. The second scan used carbon bands and supports and varied build, axial aspect ratio and drive. {sum(r['verified'] for r in field)} of {len(field)} passed. Both archives include rejection causes and constraint diagnostics. [Material scan](archives/material_scan.json) · [Field scan](archives/field_scan.json)")
     table=["| Catalog grade | Tensile kJ/kg | Strain limit | Young’s GPa | Compressive MPa | Electrical model |","|---|---:|---:|---:|---:|---|"]
@@ -264,7 +291,9 @@ def render(rows,progress):
                   f"Jₑ₀ {m['je0']/1e9:.3g} GA/m², Bc₂(0) {m['bc2']:g} T, B₀ {m['b0']:g} T")
         table.append(f"| {m['id']} | {m['specificTensileJPerKg']/1000:.2f} | {m['strainLimit']:.2%} | {m['young']/1e9:.3g} | {m['compressive']/1e6:.3g} | {mode} |")
     add("\n".join(table))
-    add("REBCO was evaluated at 15 K and 20 K in the primary scan. The solver returns zero critical current above its measured 8 T endpoint. Nb₃Sn’s analytic critical-field cutoff at 4.2 K is about 26 T. Its current allowance also falls with field and strain. The two initial scans stayed below 8 T. Broader winding builds in the high-field extension exceeded 8 T. Material-grade fits, operating temperatures and measured angular factors are in the catalog snapshot. [Material catalog](studies/material_catalog.json)")
+    initial_peak = max(r["peak_t"] for records in (scan, field) for r in records if r["verified"])
+    add("REBCO was evaluated at 15 K and 20 K in the primary scan. The solver returns zero critical current above its measured 8 T endpoint. Nb₃Sn’s analytic critical-field cutoff at 4.2 K is about 26 T. Its current allowance also falls with field and strain. The highest accepted peak in the first two scans was "
+        f"{initial_peak:.3f} T. Broader winding builds in the high-field extension exceeded 8 T. Material-grade fits, operating temperatures and measured angular factors are in the catalog snapshot. [Material catalog](studies/material_catalog.json)")
     parts.extend(high_field_summary(high_field))
     table=["| R (m) | Coupling | NbTi | Nb₃Sn | REBCO 15 K | REBCO 20 K | MgB₂ |",
            "|---:|---|---:|---:|---:|---:|---:|"]
