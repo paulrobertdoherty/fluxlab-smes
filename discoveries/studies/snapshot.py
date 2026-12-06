@@ -23,6 +23,7 @@ FILES = {
     "high_nb3sn":"15_high_field_nb3sn",
     "high_field":"16_best_above_8t",
 }
+HIGH_WINDING = "16_high_field_single_winding"
 
 
 def read(p):
@@ -35,6 +36,8 @@ def categories(config, r):
     keys.extend(track + str(limit) for limit in (500, 1000) if r["mass_kg"] <= limit)
     if r["peak_t"] > 8:
         keys.append("high_field")
+        if config["family"] == "freeform" and len(r["packs"]) == 1:
+            keys.append("high_winding")
         if config["sc"]["id"] == "nb3sn":
             keys.append("high_nb3sn")
     if 0 <= r["crushing_ratio"] <= .05:
@@ -59,7 +62,8 @@ def select(best, config, native, name, index, checker):
     if not verified(native):
         return
     eligible = [key for key in categories(config, native)
-                if key in FILES and (key not in best or order(native) > order(best[key][1]))]
+                if (key in FILES or key == "high_winding")
+                and (key not in best or order(native) > order(best[key][1]))]
     if not eligible:
         return
     refined = mesh_seven(checker, config, native)
@@ -172,7 +176,16 @@ def verify_catalog(server, config):
 
 def save(best, server, checker):
     rows={}
-    for key, stem in FILES.items():
+    names = dict(FILES)
+    # A high-field family champion already has its own numbered file.
+    earlier = [best[key] for key in names if key in best and key != "high_field"]
+    def already_published(candidate):
+        return any(candidate[2:4] == item[2:4] or candidate[0] == item[0] for item in earlier)
+    if already_published(best["high_field"]):
+        del names["high_field"]
+        if "high_winding" in best and not already_published(best["high_winding"]):
+            names["high_winding"] = HIGH_WINDING
+    for key, stem in names.items():
         if key not in best:
             continue
         c, previous, source, index, cell = best[key]
@@ -208,6 +221,8 @@ def save(best, server, checker):
                          "structural_wh_kg","energy_kwh","peak_t","crushing_ratio","stray_mt",
                          "virial_residual","field_residual","diagnostics")})
     write_json(OUT/"archives/verified_selections.json",rows)
+    for unused in {FILES["high_field"], HIGH_WINDING} - set(names.values()):
+        (OUT / (unused + ".json")).unlink(missing_ok=True)
     return rows
 
 

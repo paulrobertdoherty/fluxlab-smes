@@ -7,6 +7,11 @@ def read(path):
     return json.loads(path.read_bytes())
 
 
+def best_above_eight(rows):
+    return max((r for r in rows.values() if min(r["peak_t"], r["mesh_7"]["peak_t"]) > 8),
+               key=lambda r: (round(r["wh_kg"], 9), r["energy_kwh"]))
+
+
 def high_field_summary(records):
     table = ["| Conductor | Accepted | Above 8 T | Highest accepted T | Wh/kg there | Scan row |",
              "|---|---:|---:|---:|---:|---:|"]
@@ -115,10 +120,17 @@ def continuation(rows, transfer):
                  f"{c['wh_kg']:.4f} Wh/kg, with {c['peak_t']:.3f} T peak field. "
                  f"Its closest constraint is {c['diagnostics']['active_constraints'][0]['name']}. "
                  f"[Winning study](archives/{c['source']}.json)")
-    parts.append(f"The highest verified density above 8 T is {rows['high_field']['wh_kg']:.4f} Wh/kg "
-                 f"at {rows['high_field']['peak_t']:.3f} T. Restricting the conductor to Nb₃Sn gives "
+    high = best_above_eight(rows)
+    parts.append(f"The highest verified density above 8 T is {high['wh_kg']:.4f} Wh/kg "
+                 f"at {high['peak_t']:.3f} T. Restricting the conductor to Nb₃Sn gives "
                  f"{rows['high_nb3sn']['wh_kg']:.4f} Wh/kg at {rows['high_nb3sn']['peak_t']:.3f} T. "
-                 "Both checks use the nominal installed current on the production and level-7 meshes.")
+                 "Both checks use the nominal installed current on the production and level-7 meshes. "
+                 f"[Overall high-field winner]({high['file']})")
+    if "high_winding" in rows:
+        winding = rows["high_winding"]
+        parts.append(f"The highest-density single winding above 8 T stores {winding['energy_kwh']:.2f} kWh "
+                     f"at {winding['wh_kg']:.4f} Wh/kg and {winding['peak_t']:.3f} T. "
+                     f"[Single-winding design]({winding['file']})")
     table = ["| Follow-up | Starting study or seed | Accepted / trials | Best retained Wh/kg |",
              "|---|---|---:|---:|"]
     for path in sorted((OUT / "studies").glob("*_origin.json")):
