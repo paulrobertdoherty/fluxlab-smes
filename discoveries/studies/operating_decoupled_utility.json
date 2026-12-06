@@ -1,0 +1,39 @@
+{
+  "algorithm": "fixed_mesh_current_bracketing",
+  "coupling": "decoupled",
+  "mass_cap_kg": null,
+  "parents": [
+    {
+      "study": "transfer_decoupled_1000",
+      "trial": 0
+    },
+    {
+      "study": "transfer_decoupled_1000",
+      "trial": 2353
+    },
+    {
+      "study": "transfer_decoupled_1000",
+      "trial": 2347
+    },
+    {
+      "study": "density_decoupled_utility_r3",
+      "trial": 313
+    },
+    {
+      "study": "density_decoupled_utility_r3",
+      "trial": 514
+    },
+    {
+      "study": "density_decoupled_utility_r3",
+      "trial": 669
+    }
+  ],
+  "steps": [
+    0.32,
+    0.22,
+    0.15,
+    0.09,
+    0.05
+  ],
+  "current_bisections": 10
+}

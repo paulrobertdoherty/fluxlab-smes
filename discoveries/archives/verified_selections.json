@@ -8,78 +8,105 @@
       "carbon",
       "carbon"
     ],
-    "source": "density_decoupled_utility_r3",
-    "trial": 313,
-    "config_sha256": "fe489f686a04e91f0641fab0cfcbfe89679496635051d0b0988e36a705a53093",
+    "source": "low_fill_decoupled",
+    "trial": 298,
+    "config_sha256": "cf12b885ae674103c166ab6f61cd01d7da81fd7644a5eb869c0d2ad14f09baf7",
+    "physical_coils": 1,
+    "fill": 0.11183962209050483,
+    "map_cell": [
+      1,
+      0
+    ],
+    "mesh_7": {
+      "level": 7,
+      "feasible": true,
+      "mechanical_supported": true,
+      "violations": [],
+      "violation_score": 0.0,
+      "mass_kg": 179149.0200367697,
+      "wh_kg": 10.103537457615896,
+      "peak_t": 5.766669032566794,
+      "energy_kwh": 1810.0388344366834,
+      "energy_j": 6516139803.97206,
+      "field_energy_j": 6471105853.1726,
+      "field_residual": 0.006911139440563985,
+      "virial_residual": 0.019137973867981994
+    },
+    "relative_energy_shift": 0.0,
+    "relative_peak_shift": 0.0,
     "model": "band_former",
+    "level": 7,
+    "mechanical_supported": true,
+    "energy_j": 6516139803.97206,
+    "field_energy_j": 6471105853.1726,
     "feasible": true,
     "violations": [],
     "violation_score": 0.0,
-    "mass_kg": 235358.55936921667,
-    "wh_kg": 6.647277804077507,
-    "structural_wh_kg": 13.857410630575608,
-    "energy_kwh": 1564.493727694652,
-    "peak_t": 5.758248038272296,
-    "crushing_ratio": 0.33142978437937676,
-    "stray_mt": 22.055102871047318,
-    "virial_residual": 0.019109471087275454,
-    "field_residual": 0.006860140886652988,
+    "mass_kg": 179149.0200367697,
+    "wh_kg": 10.103537457615896,
+    "structural_wh_kg": 14.114323148143635,
+    "energy_kwh": 1810.0388344366834,
+    "peak_t": 5.766669032566794,
+    "crushing_ratio": 0.3307321827555662,
+    "stray_mt": 25.276205933364274,
+    "virial_residual": 0.019137973867981994,
+    "field_residual": 0.006911139440563985,
     "diagnostics": {
       "active_constraints": [
         {
-          "headroom": 0.0022165943759746565,
-          "name": "compression",
-          "utilization": 0.9977834056240253
-        },
-        {
-          "headroom": 0.0022165943759746565,
-          "name": "structural_stress",
-          "utilization": 0.9977834056240253
-        },
-        {
-          "headroom": 0.017637666796302964,
+          "headroom": 0.00015914395347971233,
           "name": "former_buckling",
-          "utilization": 0.982362333203697
+          "utilization": 0.9998408560465203
         },
         {
-          "headroom": 0.33839624883821806,
-          "name": "band_tension",
-          "utilization": 0.6616037511617819
+          "headroom": 0.004690110622400767,
+          "name": "compression",
+          "utilization": 0.9953098893775992
         },
         {
-          "headroom": 0.5159097420595058,
-          "name": "diameter",
-          "utilization": 0.48409025794049415
+          "headroom": 0.004690110622400767,
+          "name": "structural_stress",
+          "utilization": 0.9953098893775992
         },
         {
-          "headroom": 0.5943308033761194,
-          "name": "conductor_strain",
-          "utilization": 0.4056691966238806
-        },
-        {
-          "headroom": 0.8407544076060378,
-          "name": "virial_residual",
-          "utilization": 0.15924559239396213
-        },
-        {
-          "headroom": 0.8487915293453189,
+          "headroom": 0.07205152127718706,
           "name": "critical_current",
-          "utilization": 0.15120847065468113
+          "utilization": 0.9279484787228129
         },
         {
-          "headroom": 0.9313985911334701,
+          "headroom": 0.2809925274159548,
+          "name": "band_tension",
+          "utilization": 0.7190074725840452
+        },
+        {
+          "headroom": 0.4912015617940124,
+          "name": "diameter",
+          "utilization": 0.5087984382059876
+        },
+        {
+          "headroom": 0.5952872136543774,
+          "name": "conductor_strain",
+          "utilization": 0.4047127863456225
+        },
+        {
+          "headroom": 0.8405168844334834,
+          "name": "virial_residual",
+          "utilization": 0.15948311556651662
+        },
+        {
+          "headroom": 0.9308886055943602,
           "name": "field_energy_residual",
-          "utilization": 0.06860140886652988
+          "utilization": 0.06911139440563985
         }
       ],
-      "conductor_mass_fraction": 0.48515280876058564,
+      "conductor_mass_fraction": 0.11459346988953144,
       "crushing_tax_basis": "support_utilization_estimate",
-      "crushing_tax_fraction": 0.886997124522443,
+      "crushing_tax_fraction": 0.8959616017548123,
       "equilibrium_residual": 0.0,
-      "strain_compatibility_utilization": 0.6616037511617819,
-      "structural_mass_fraction": 0.4796911906045893,
+      "strain_compatibility_utilization": 0.7190074725840452,
+      "structural_mass_fraction": 0.7158357755855086,
       "theoretical_material_wh_kg": 321.30219391365887,
-      "virial_efficiency_k": 0.04312890136784876,
+      "virial_efficiency_k": 0.04392849913728405,
       "waterfall": [
         {
           "name": "material_allowable",
@@ -87,15 +114,15 @@
         },
         {
           "name": "tension_with_crushing",
-          "wh_kg": 241.32117043140084
+          "wh_kg": 241.44767675816917
         },
         {
           "name": "installed_structure",
-          "wh_kg": 13.85741063057561
+          "wh_kg": 14.114323148143635
         },
         {
           "name": "magnet_assembly",
-          "wh_kg": 6.647277804077507
+          "wh_kg": 10.103537457615896
         }
       ]
     }
@@ -107,80 +134,107 @@
     "materials": [
       "nbti 4.2 K",
       "carbon",
-      "titanium"
+      "carbon"
     ],
-    "source": "density_bonded_utility_r4",
-    "trial": 555,
-    "config_sha256": "bcd839f28dee596e24d4decbb7c1dcdfe026e52f8d420f4f132e7aaa41c72738",
+    "source": "low_fill_bonded",
+    "trial": 381,
+    "config_sha256": "dfab4742019f96cb60b7317b42405065a5c8f9e3fafae94f7680f550718bf28b",
+    "physical_coils": 1,
+    "fill": 0.1072626665382035,
+    "map_cell": [
+      1,
+      0
+    ],
+    "mesh_7": {
+      "level": 7,
+      "feasible": true,
+      "mechanical_supported": true,
+      "violations": [],
+      "violation_score": 0.0,
+      "mass_kg": 170627.5361229498,
+      "wh_kg": 10.470997021768467,
+      "peak_t": 5.77079365481554,
+      "energy_kwh": 1786.6404225750987,
+      "energy_j": 6431905521.270355,
+      "field_energy_j": 6387615444.336097,
+      "field_residual": 0.00688599619316399,
+      "virial_residual": 0.019050212157470714
+    },
+    "relative_energy_shift": 0.0,
+    "relative_peak_shift": 0.0,
     "model": "band_former",
+    "level": 7,
+    "mechanical_supported": true,
+    "energy_j": 6431905521.270355,
+    "field_energy_j": 6387615444.336097,
     "feasible": true,
     "violations": [],
     "violation_score": 0.0,
-    "mass_kg": 326383.6065912157,
-    "wh_kg": 6.9539181900235265,
-    "structural_wh_kg": 17.215390402104358,
-    "energy_kwh": 2269.6448988001375,
-    "peak_t": 5.760200149098935,
-    "crushing_ratio": 0.3591080279109037,
-    "stray_mt": 27.455304491972896,
-    "virial_residual": 0.020945336997109987,
-    "field_residual": 0.00735019081852839,
+    "mass_kg": 170627.5361229498,
+    "wh_kg": 10.470997021768467,
+    "structural_wh_kg": 14.717585976785076,
+    "energy_kwh": 1786.6404225750987,
+    "peak_t": 5.77079365481554,
+    "crushing_ratio": 0.3299234844183556,
+    "stray_mt": 25.074158185741332,
+    "virial_residual": 0.019050212157470714,
+    "field_residual": 0.00688599619316399,
     "diagnostics": {
       "active_constraints": [
         {
-          "headroom": 0.0021575213329753096,
-          "name": "former_buckling",
-          "utilization": 0.9978424786670247
-        },
-        {
-          "headroom": 0.013327203117388442,
+          "headroom": 0.00022876884099076733,
           "name": "compression",
-          "utilization": 0.9866727968826116
+          "utilization": 0.9997712311590092
         },
         {
-          "headroom": 0.013327203117388442,
+          "headroom": 0.00022876884099076733,
           "name": "structural_stress",
-          "utilization": 0.9866727968826116
+          "utilization": 0.9997712311590092
         },
         {
-          "headroom": 0.4983289726233141,
-          "name": "conductor_strain",
-          "utilization": 0.5016710273766859
+          "headroom": 0.014285464906866774,
+          "name": "former_buckling",
+          "utilization": 0.9857145350931332
         },
         {
-          "headroom": 0.5222129202139543,
-          "name": "diameter",
-          "utilization": 0.4777870797860458
-        },
-        {
-          "headroom": 0.6924792926656691,
-          "name": "band_tension",
-          "utilization": 0.30752070733433096
-        },
-        {
-          "headroom": 0.8254555250240834,
-          "name": "virial_residual",
-          "utilization": 0.17454447497591657
-        },
-        {
-          "headroom": 0.8668113297814876,
+          "headroom": 0.018049305007809546,
           "name": "critical_current",
-          "utilization": 0.13318867021851244
+          "utilization": 0.9819506949921905
         },
         {
-          "headroom": 0.9264980918147161,
+          "headroom": 0.4923916912519952,
+          "name": "diameter",
+          "utilization": 0.5076083087480048
+        },
+        {
+          "headroom": 0.5936180771278301,
+          "name": "conductor_strain",
+          "utilization": 0.40638192287216984
+        },
+        {
+          "headroom": 0.8412482320210773,
+          "name": "virial_residual",
+          "utilization": 0.15875176797892263
+        },
+        {
+          "headroom": 0.9261588044727969,
+          "name": "band_tension",
+          "utilization": 0.07384119552720315
+        },
+        {
+          "headroom": 0.9311400380683601,
           "name": "field_energy_residual",
-          "utilization": 0.0735019081852839
+          "utilization": 0.0688599619316399
         }
       ],
-      "conductor_mass_fraction": 0.5557892834006694,
+      "conductor_mass_fraction": 0.11311450581682417,
       "crushing_tax_basis": "support_utilization_estimate",
-      "crushing_tax_fraction": 0.9986706554140441,
+      "crushing_tax_fraction": 0.9420022094248991,
       "equilibrium_residual": 0.0,
-      "strain_compatibility_utilization": 0.30752070733433096,
-      "structural_mass_fraction": 0.4039361308456589,
+      "strain_compatibility_utilization": 0.07384119552720315,
+      "structural_mass_fraction": 0.7114615833252134,
       "theoretical_material_wh_kg": 321.30219391365887,
-      "virial_efficiency_k": 0.05358005867439089,
+      "virial_efficiency_k": 0.04580605503347425,
       "waterfall": [
         {
           "name": "material_allowable",
@@ -188,15 +242,15 @@
         },
         {
           "name": "tension_with_crushing",
-          "wh_kg": 236.40666327866163
+          "wh_kg": 241.59449598273764
         },
         {
           "name": "installed_structure",
-          "wh_kg": 17.21539040210436
+          "wh_kg": 14.717585976785074
         },
         {
           "name": "magnet_assembly",
-          "wh_kg": 6.9539181900235265
+          "wh_kg": 10.470997021768467
         }
       ]
     }
@@ -208,85 +262,112 @@
     "materials": [
       "nbti 4.2 K",
       "carbon",
-      "titanium"
+      "carbon"
     ],
-    "source": "density_decoupled_compact_r3",
-    "trial": 563,
-    "config_sha256": "10fc86bd5bdd1b7c3918f41b5752d7501fc0a200979678568f3a60b08dd8dc28",
+    "source": "packing_decoupled_1000",
+    "trial": 68,
+    "config_sha256": "eadeb333887e30d894e210c5526edf141933c89526aa623179fd70d4b6a5cd2a",
+    "physical_coils": 1,
+    "fill": 0.6463700234192036,
+    "map_cell": [
+      1,
+      0
+    ],
+    "mesh_7": {
+      "level": 7,
+      "feasible": true,
+      "mechanical_supported": true,
+      "violations": [],
+      "violation_score": 0.0,
+      "mass_kg": 995.0000000000003,
+      "wh_kg": 6.8523611264647455,
+      "peak_t": 5.714010180867218,
+      "energy_kwh": 6.818099320832425,
+      "energy_j": 24545157.55499673,
+      "field_energy_j": 24376774.31608773,
+      "field_residual": 0.006860140886515542,
+      "virial_residual": 0.019109471087304097
+    },
+    "relative_energy_shift": 0.0,
+    "relative_peak_shift": 0.0,
     "model": "band_former",
+    "level": 7,
+    "mechanical_supported": true,
+    "energy_j": 24545157.55499673,
+    "field_energy_j": 24376774.31608773,
     "feasible": true,
     "violations": [],
     "violation_score": 0.0,
-    "mass_kg": 900.7629671206051,
-    "wh_kg": 5.831669168330782,
-    "structural_wh_kg": 21.39913563706773,
-    "energy_kwh": 5.252951623331387,
-    "peak_t": 7.507446034344535,
-    "crushing_ratio": 0.5337641966704861,
-    "stray_mt": 0.029261823942067642,
-    "virial_residual": 0.0259901016036721,
-    "field_residual": 0.012740261176381384,
+    "mass_kg": 995.0000000000003,
+    "wh_kg": 6.8523611264647455,
+    "structural_wh_kg": 13.771860555035536,
+    "energy_kwh": 6.818099320832425,
+    "peak_t": 5.714010180867218,
+    "crushing_ratio": 0.33142978437942167,
+    "stray_mt": 0.10734261873453851,
+    "virial_residual": 0.019109471087304097,
+    "field_residual": 0.006860140886515542,
     "diagnostics": {
       "active_constraints": [
         {
-          "headroom": 0.017375085176503546,
-          "name": "compression",
-          "utilization": 0.9826249148234965
-        },
-        {
-          "headroom": 0.017375085176503546,
-          "name": "structural_stress",
-          "utilization": 0.9826249148234965
-        },
-        {
-          "headroom": 0.02090294200676268,
+          "headroom": 0.0003722619400726712,
           "name": "critical_current",
-          "utilization": 0.9790970579932373
+          "utilization": 0.9996277380599273
         },
         {
-          "headroom": 0.04083236822826941,
-          "name": "former_buckling",
-          "utilization": 0.9591676317717306
-        },
-        {
-          "headroom": 0.09923703287939489,
+          "headroom": 0.004999999999999671,
           "name": "mass",
-          "utilization": 0.9007629671206051
+          "utilization": 0.9950000000000003
         },
         {
-          "headroom": 0.28644346554545685,
+          "headroom": 0.017488686606868753,
+          "name": "compression",
+          "utilization": 0.9825113133931312
+        },
+        {
+          "headroom": 0.017488686606868753,
+          "name": "structural_stress",
+          "utilization": 0.9825113133931312
+        },
+        {
+          "headroom": 0.03267372379253286,
+          "name": "former_buckling",
+          "utilization": 0.9673262762074671
+        },
+        {
+          "headroom": 0.28988981791937696,
           "name": "band_tension",
-          "utilization": 0.7135565344545431
+          "utilization": 0.710110182080623
         },
         {
-          "headroom": 0.5500544170994759,
+          "headroom": 0.6005399839970371,
           "name": "conductor_strain",
-          "utilization": 0.44994558290052405
+          "utilization": 0.39946001600296294
         },
         {
-          "headroom": 0.7834158199693991,
+          "headroom": 0.8407544076057991,
           "name": "virial_residual",
-          "utilization": 0.21658418003060084
+          "utilization": 0.15924559239420083
         },
         {
-          "headroom": 0.8725973882361862,
-          "name": "field_energy_residual",
-          "utilization": 0.12740261176381384
-        },
-        {
-          "headroom": 0.968859823792124,
+          "headroom": 0.9205536025280224,
           "name": "diameter",
-          "utilization": 0.03114017620787597
+          "utilization": 0.07944639747197757
+        },
+        {
+          "headroom": 0.9313985911348446,
+          "name": "field_energy_residual",
+          "utilization": 0.06860140886515542
         }
       ],
-      "conductor_mass_fraction": 0.6783269601371508,
+      "conductor_mass_fraction": 0.4559554288168254,
       "crushing_tax_basis": "support_utilization_estimate",
-      "crushing_tax_fraction": 0.7938887469991384,
+      "crushing_tax_fraction": 0.8873320683945692,
       "equilibrium_residual": 0.0,
-      "strain_compatibility_utilization": 0.7135565344545431,
-      "structural_mass_fraction": 0.2725189123166791,
+      "strain_compatibility_utilization": 0.710110182080623,
+      "structural_mass_fraction": 0.49756248250417057,
       "theoretical_material_wh_kg": 321.30219391365887,
-      "virial_efficiency_k": 0.0666012745708738,
+      "virial_efficiency_k": 0.04286264089045202,
       "waterfall": [
         {
           "name": "material_allowable",
@@ -294,15 +375,15 @@
         },
         {
           "name": "tension_with_crushing",
-          "wh_kg": 209.48604395065783
+          "wh_kg": 241.32117043139272
         },
         {
           "name": "installed_structure",
-          "wh_kg": 21.39913563706773
+          "wh_kg": 13.771860555035538
         },
         {
           "name": "magnet_assembly",
-          "wh_kg": 5.831669168330782
+          "wh_kg": 6.8523611264647455
         }
       ]
     }
@@ -316,83 +397,110 @@
       "aramid",
       "titanium"
     ],
-    "source": "density_bonded_compact_r5",
-    "trial": 690,
-    "config_sha256": "f12b1b50257851cc877b1478ae14c778574aaf1e58066604ae47274002c02b3e",
+    "source": "packing_bonded_1000",
+    "trial": 78,
+    "config_sha256": "5472cd46e5d25717ef7803042b0ae7091a69c47916a94bbc381921995cbfbddb",
+    "physical_coils": 1,
+    "fill": 0.72,
+    "map_cell": [
+      2,
+      0
+    ],
+    "mesh_7": {
+      "level": 7,
+      "feasible": true,
+      "mechanical_supported": true,
+      "violations": [],
+      "violation_score": 0.0,
+      "mass_kg": 995.0000000000083,
+      "wh_kg": 7.16391802649761,
+      "peak_t": 5.7604733568775135,
+      "energy_kwh": 7.128098436365182,
+      "energy_j": 25661154.370914653,
+      "field_energy_j": 25484592.34656957,
+      "field_residual": 0.006880517602325886,
+      "virial_residual": 0.019271101850979466
+    },
+    "relative_energy_shift": 0.0,
+    "relative_peak_shift": 0.0,
     "model": "band_former",
+    "level": 7,
+    "mechanical_supported": true,
+    "energy_j": 25661154.370914653,
+    "field_energy_j": 25484592.34656957,
     "feasible": true,
     "violations": [],
     "violation_score": 0.0,
-    "mass_kg": 801.0861730694224,
-    "wh_kg": 6.715730051357797,
-    "structural_wh_kg": 15.565469144508231,
-    "energy_kwh": 5.379878486209534,
-    "peak_t": 5.602350585137039,
-    "crushing_ratio": 0.347159141014707,
-    "stray_mt": 0.07943081297223357,
-    "virial_residual": 0.019760897977042724,
-    "field_residual": 0.00675216264239531,
+    "mass_kg": 995.0000000000083,
+    "wh_kg": 7.16391802649761,
+    "structural_wh_kg": 16.48113312099231,
+    "energy_kwh": 7.128098436365182,
+    "peak_t": 5.7604733568775135,
+    "crushing_ratio": 0.3336414598630961,
+    "stray_mt": 0.1097880118705974,
+    "virial_residual": 0.019271101850979466,
+    "field_residual": 0.006880517602325886,
     "diagnostics": {
       "active_constraints": [
         {
-          "headroom": 0.0342096340881457,
-          "name": "compression",
-          "utilization": 0.9657903659118543
-        },
-        {
-          "headroom": 0.0342096340881457,
-          "name": "structural_stress",
-          "utilization": 0.9657903659118543
-        },
-        {
-          "headroom": 0.05203429651145042,
+          "headroom": 5.730002704462667e-05,
           "name": "critical_current",
-          "utilization": 0.9479657034885496
+          "utilization": 0.9999426999729554
         },
         {
-          "headroom": 0.08504809805336166,
-          "name": "former_buckling",
-          "utilization": 0.9149519019466383
+          "headroom": 0.0037205245833987766,
+          "name": "compression",
+          "utilization": 0.9962794754166012
         },
         {
-          "headroom": 0.19891382693057758,
+          "headroom": 0.0037205245833987766,
+          "name": "structural_stress",
+          "utilization": 0.9962794754166012
+        },
+        {
+          "headroom": 0.004999999999991678,
           "name": "mass",
-          "utilization": 0.8010861730694224
+          "utilization": 0.9950000000000083
         },
         {
-          "headroom": 0.5309211540511741,
+          "headroom": 0.005451669299559203,
+          "name": "former_buckling",
+          "utilization": 0.9945483307004408
+        },
+        {
+          "headroom": 0.5046084152089849,
           "name": "conductor_strain",
-          "utilization": 0.4690788459488259
+          "utilization": 0.49539158479101514
         },
         {
-          "headroom": 0.7769275927049433,
+          "headroom": 0.7898985028665261,
           "name": "band_tension",
-          "utilization": 0.22307240729505667
+          "utilization": 0.21010149713347392
         },
         {
-          "headroom": 0.8353258501913106,
+          "headroom": 0.8394074845751711,
           "name": "virial_residual",
-          "utilization": 0.16467414980868939
+          "utilization": 0.16059251542482889
         },
         {
-          "headroom": 0.9311072962942105,
+          "headroom": 0.9210713970811175,
           "name": "diameter",
-          "utilization": 0.06889270370578947
+          "utilization": 0.07892860291888243
         },
         {
-          "headroom": 0.9324783735760469,
+          "headroom": 0.9311948239767411,
           "name": "field_energy_residual",
-          "utilization": 0.0675216264239531
+          "utilization": 0.06880517602325886
         }
       ],
-      "conductor_mass_fraction": 0.5301339569279877,
+      "conductor_mass_fraction": 0.5271284122443151,
       "crushing_tax_basis": "support_utilization_estimate",
-      "crushing_tax_fraction": 0.9649433446500302,
+      "crushing_tax_fraction": 0.9934035898521931,
       "equilibrium_residual": 0.0,
-      "strain_compatibility_utilization": 0.22307240729505667,
-      "structural_mass_fraction": 0.4314505389467958,
+      "strain_compatibility_utilization": 0.21010149713347392,
+      "structural_mass_fraction": 0.4346738767234882,
       "theoretical_material_wh_kg": 183.03811057434245,
-      "virial_efficiency_k": 0.08503949858128691,
+      "virial_efficiency_k": 0.09004208505691694,
       "waterfall": [
         {
           "name": "material_allowable",
@@ -400,15 +508,15 @@
         },
         {
           "name": "tension_with_crushing",
-          "wh_kg": 135.869701657129
+          "wh_kg": 137.24686588037844
         },
         {
           "name": "installed_structure",
-          "wh_kg": 15.565469144508233
+          "wh_kg": 16.48113312099231
         },
         {
           "name": "magnet_assembly",
-          "wh_kg": 6.715730051357797
+          "wh_kg": 7.16391802649761
         }
       ]
     }
@@ -420,80 +528,107 @@
     "materials": [
       "nbti 4.2 K",
       "carbon",
-      "titanium"
+      "carbon"
     ],
-    "source": "density_bonded_utility_r4",
-    "trial": 555,
-    "config_sha256": "bcd839f28dee596e24d4decbb7c1dcdfe026e52f8d420f4f132e7aaa41c72738",
+    "source": "low_fill_bonded",
+    "trial": 381,
+    "config_sha256": "dfab4742019f96cb60b7317b42405065a5c8f9e3fafae94f7680f550718bf28b",
+    "physical_coils": 1,
+    "fill": 0.1072626665382035,
+    "map_cell": [
+      1,
+      0
+    ],
+    "mesh_7": {
+      "level": 7,
+      "feasible": true,
+      "mechanical_supported": true,
+      "violations": [],
+      "violation_score": 0.0,
+      "mass_kg": 170627.5361229498,
+      "wh_kg": 10.470997021768467,
+      "peak_t": 5.77079365481554,
+      "energy_kwh": 1786.6404225750987,
+      "energy_j": 6431905521.270355,
+      "field_energy_j": 6387615444.336097,
+      "field_residual": 0.00688599619316399,
+      "virial_residual": 0.019050212157470714
+    },
+    "relative_energy_shift": 0.0,
+    "relative_peak_shift": 0.0,
     "model": "band_former",
+    "level": 7,
+    "mechanical_supported": true,
+    "energy_j": 6431905521.270355,
+    "field_energy_j": 6387615444.336097,
     "feasible": true,
     "violations": [],
     "violation_score": 0.0,
-    "mass_kg": 326383.6065912157,
-    "wh_kg": 6.9539181900235265,
-    "structural_wh_kg": 17.215390402104358,
-    "energy_kwh": 2269.6448988001375,
-    "peak_t": 5.760200149098935,
-    "crushing_ratio": 0.3591080279109037,
-    "stray_mt": 27.455304491972896,
-    "virial_residual": 0.020945336997109987,
-    "field_residual": 0.00735019081852839,
+    "mass_kg": 170627.5361229498,
+    "wh_kg": 10.470997021768467,
+    "structural_wh_kg": 14.717585976785076,
+    "energy_kwh": 1786.6404225750987,
+    "peak_t": 5.77079365481554,
+    "crushing_ratio": 0.3299234844183556,
+    "stray_mt": 25.074158185741332,
+    "virial_residual": 0.019050212157470714,
+    "field_residual": 0.00688599619316399,
     "diagnostics": {
       "active_constraints": [
         {
-          "headroom": 0.0021575213329753096,
-          "name": "former_buckling",
-          "utilization": 0.9978424786670247
-        },
-        {
-          "headroom": 0.013327203117388442,
+          "headroom": 0.00022876884099076733,
           "name": "compression",
-          "utilization": 0.9866727968826116
+          "utilization": 0.9997712311590092
         },
         {
-          "headroom": 0.013327203117388442,
+          "headroom": 0.00022876884099076733,
           "name": "structural_stress",
-          "utilization": 0.9866727968826116
+          "utilization": 0.9997712311590092
         },
         {
-          "headroom": 0.4983289726233141,
-          "name": "conductor_strain",
-          "utilization": 0.5016710273766859
+          "headroom": 0.014285464906866774,
+          "name": "former_buckling",
+          "utilization": 0.9857145350931332
         },
         {
-          "headroom": 0.5222129202139543,
-          "name": "diameter",
-          "utilization": 0.4777870797860458
-        },
-        {
-          "headroom": 0.6924792926656691,
-          "name": "band_tension",
-          "utilization": 0.30752070733433096
-        },
-        {
-          "headroom": 0.8254555250240834,
-          "name": "virial_residual",
-          "utilization": 0.17454447497591657
-        },
-        {
-          "headroom": 0.8668113297814876,
+          "headroom": 0.018049305007809546,
           "name": "critical_current",
-          "utilization": 0.13318867021851244
+          "utilization": 0.9819506949921905
         },
         {
-          "headroom": 0.9264980918147161,
+          "headroom": 0.4923916912519952,
+          "name": "diameter",
+          "utilization": 0.5076083087480048
+        },
+        {
+          "headroom": 0.5936180771278301,
+          "name": "conductor_strain",
+          "utilization": 0.40638192287216984
+        },
+        {
+          "headroom": 0.8412482320210773,
+          "name": "virial_residual",
+          "utilization": 0.15875176797892263
+        },
+        {
+          "headroom": 0.9261588044727969,
+          "name": "band_tension",
+          "utilization": 0.07384119552720315
+        },
+        {
+          "headroom": 0.9311400380683601,
           "name": "field_energy_residual",
-          "utilization": 0.0735019081852839
+          "utilization": 0.0688599619316399
         }
       ],
-      "conductor_mass_fraction": 0.5557892834006694,
+      "conductor_mass_fraction": 0.11311450581682417,
       "crushing_tax_basis": "support_utilization_estimate",
-      "crushing_tax_fraction": 0.9986706554140441,
+      "crushing_tax_fraction": 0.9420022094248991,
       "equilibrium_residual": 0.0,
-      "strain_compatibility_utilization": 0.30752070733433096,
-      "structural_mass_fraction": 0.4039361308456589,
+      "strain_compatibility_utilization": 0.07384119552720315,
+      "structural_mass_fraction": 0.7114615833252134,
       "theoretical_material_wh_kg": 321.30219391365887,
-      "virial_efficiency_k": 0.05358005867439089,
+      "virial_efficiency_k": 0.04580605503347425,
       "waterfall": [
         {
           "name": "material_allowable",
@@ -501,15 +636,15 @@
         },
         {
           "name": "tension_with_crushing",
-          "wh_kg": 236.40666327866163
+          "wh_kg": 241.59449598273764
         },
         {
           "name": "installed_structure",
-          "wh_kg": 17.21539040210436
+          "wh_kg": 14.717585976785074
         },
         {
           "name": "magnet_assembly",
-          "wh_kg": 6.9539181900235265
+          "wh_kg": 10.470997021768467
         }
       ]
     }
@@ -517,28 +652,55 @@
   "contour_toroid": {
     "file": "06_best_contour_toroid.json",
     "family": "contour_toroid",
-    "coupling": "bonded",
+    "coupling": "decoupled",
     "materials": [
-      "rebco 15.0 K",
+      "nbti 4.2 K",
       "carbon",
       "titanium"
     ],
-    "source": "bonded_utility_map_elites",
-    "trial": 263,
-    "config_sha256": "abb996ab3acda06d7d41fb015bdb47883a949c06b686cb54f714586cb178bb7f",
+    "source": "utility_refine_contour_toroid_r2",
+    "trial": 10,
+    "config_sha256": "a340c9ca6b77a809a28ee66904372aa3d21b01a20e6bc047b6e5294bce561759",
+    "physical_coils": 3,
+    "fill": 0.72,
+    "map_cell": [
+      2,
+      1
+    ],
+    "mesh_7": {
+      "level": 7,
+      "feasible": true,
+      "mechanical_supported": true,
+      "violations": [],
+      "violation_score": 1.9984014443252818e-15,
+      "mass_kg": 2301950.263887455,
+      "wh_kg": 6.498218488562647,
+      "peak_t": 10.9711775872366,
+      "energy_kwh": 14958.575764545125,
+      "energy_j": 53850872752.36245,
+      "field_energy_j": 51507011428.43263,
+      "field_residual": 0.043525038762291746,
+      "virial_residual": 0.06439850320297613
+    },
+    "relative_energy_shift": 0.0,
+    "relative_peak_shift": 0.0,
     "model": "truss_membrane_lp",
+    "level": 7,
+    "mechanical_supported": true,
+    "energy_j": 53850872752.36245,
+    "field_energy_j": 51507011428.43263,
     "feasible": true,
     "violations": [],
-    "violation_score": 1.3322676295501878e-15,
-    "mass_kg": 1363512.0588680569,
-    "wh_kg": 1.6518923383439177,
-    "structural_wh_kg": 7.2901981618563445,
-    "energy_kwh": 2252.375123283684,
-    "peak_t": 5.948314443895041,
-    "crushing_ratio": 0.8207101619841483,
-    "stray_mt": 48.41758624470744,
-    "virial_residual": 0.07717316374448369,
-    "field_residual": 0.04430718319164162,
+    "violation_score": 1.9984014443252818e-15,
+    "mass_kg": 2301950.263887455,
+    "wh_kg": 6.498218488562647,
+    "structural_wh_kg": 22.29997443978979,
+    "energy_kwh": 14958.575764545125,
+    "peak_t": 10.9711775872366,
+    "crushing_ratio": 0.5384132874135615,
+    "stray_mt": 143.15016650017685,
+    "virial_residual": 0.06439850320297613,
+    "field_residual": 0.043525038762291746,
     "diagnostics": {
       "active_constraints": [
         {
@@ -557,49 +719,49 @@
           "utilization": 1.0000000000000002
         },
         {
-          "headroom": 0.019999999999999574,
-          "name": "conductor_strain",
-          "utilization": 0.9800000000000004
-        },
-        {
-          "headroom": 0.06887446410468956,
+          "headroom": 0.006916832220771552,
           "name": "diameter",
-          "utilization": 0.9311255358953104
+          "utilization": 0.9930831677792284
         },
         {
-          "headroom": 0.2775330396475769,
-          "name": "band_tension",
-          "utilization": 0.7224669603524231
-        },
-        {
-          "headroom": 0.3568903021293026,
-          "name": "virial_residual",
-          "utilization": 0.6431096978706974
-        },
-        {
-          "headroom": 0.5569281680835838,
-          "name": "field_energy_residual",
-          "utilization": 0.4430718319164162
-        },
-        {
-          "headroom": 0.652508180667023,
+          "headroom": 0.024842862084896056,
           "name": "critical_current",
-          "utilization": 0.347491819332977
+          "utilization": 0.9751571379151039
         },
         {
-          "headroom": 0.9999989706898467,
+          "headroom": 0.2775330396475768,
+          "name": "band_tension",
+          "utilization": 0.7224669603524232
+        },
+        {
+          "headroom": 0.46334580664186553,
+          "name": "virial_residual",
+          "utilization": 0.5366541933581345
+        },
+        {
+          "headroom": 0.5647496123770825,
+          "name": "field_energy_residual",
+          "utilization": 0.43525038762291746
+        },
+        {
+          "headroom": 0.7020510231784148,
+          "name": "conductor_strain",
+          "utilization": 0.29794897682158517
+        },
+        {
+          "headroom": 0.9999975732880445,
           "name": "static_equilibrium",
-          "utilization": 1.0293101532991707e-06
+          "utilization": 2.4267119554868333e-06
         }
       ],
-      "conductor_mass_fraction": 0.7245475430872674,
+      "conductor_mass_fraction": 0.6607213733849141,
       "crushing_tax_basis": "installed_compression_members",
-      "crushing_tax_fraction": 0.43673184989621733,
-      "equilibrium_residual": 1.0293101532991706e-12,
-      "strain_compatibility_utilization": 0.7224669603524231,
-      "structural_mass_fraction": 0.2265908692286201,
+      "crushing_tax_fraction": 0.5350126936390827,
+      "equilibrium_residual": 2.4267119554868334e-12,
+      "strain_compatibility_utilization": 0.7224669603524232,
+      "structural_mass_fraction": 0.29140026622487475,
       "theoretical_material_wh_kg": 321.30219391365887,
-      "virial_efficiency_k": 0.0226895374508877,
+      "virial_efficiency_k": 0.06940498652736338,
       "waterfall": [
         {
           "name": "material_allowable",
@@ -607,15 +769,15 @@
         },
         {
           "name": "tension_with_crushing",
-          "wh_kg": 176.47080827160025
+          "wh_kg": 208.85297633761616
         },
         {
           "name": "installed_structure",
-          "wh_kg": 7.290198161856345
+          "wh_kg": 22.29997443978979
         },
         {
           "name": "magnet_assembly",
-          "wh_kg": 1.6518923383439177
+          "wh_kg": 6.498218488562647
         }
       ]
     }
@@ -629,73 +791,100 @@
       "titanium",
       "titanium"
     ],
-    "source": "force",
-    "trial": 985,
-    "config_sha256": "e8cacd36c2fe98c34fe7eb7ee3768994530024f2741a0a4b1a32e01353c39cf5",
+    "source": "helical_balance",
+    "trial": 993,
+    "config_sha256": "9001539d601d64625a620767eb7689e49cb1b26cda8928166f067eec6d6b0470",
+    "physical_coils": 3,
+    "fill": 0.72,
+    "map_cell": [
+      0,
+      1
+    ],
+    "mesh_7": {
+      "level": 7,
+      "feasible": true,
+      "mechanical_supported": true,
+      "violations": [],
+      "violation_score": 0.0,
+      "mass_kg": 1046.0101967825722,
+      "wh_kg": 0.053316902995528666,
+      "peak_t": 3.728030068702504,
+      "energy_kwh": 0.05577002419419025,
+      "energy_j": 200772.0870990849,
+      "field_energy_j": 199012.93188039702,
+      "field_residual": 0.008761951146225244,
+      "virial_residual": 0.07498216125588186
+    },
+    "relative_energy_shift": 0.0,
+    "relative_peak_shift": 0.0,
     "model": "band_former",
+    "level": 7,
+    "mechanical_supported": true,
+    "energy_j": 200772.0870990849,
+    "field_energy_j": 199012.93188039702,
     "feasible": true,
     "violations": [],
     "violation_score": 0.0,
-    "mass_kg": 1184.8335770907188,
-    "wh_kg": 0.015127950884036389,
-    "structural_wh_kg": 0.016009739900032238,
-    "energy_kwh": 0.01792410415998554,
-    "peak_t": 1.3677519669661637,
-    "crushing_ratio": 0.0027633698477024056,
-    "stray_mt": 5.270760285661321,
-    "virial_residual": 0.06247734994335041,
-    "field_residual": 0.017245726008783824,
+    "mass_kg": 1046.0101967825722,
+    "wh_kg": 0.053316902995528666,
+    "structural_wh_kg": 0.05480239200250914,
+    "energy_kwh": 0.05577002419419025,
+    "peak_t": 3.728030068702504,
+    "crushing_ratio": 0.0014117360805202311,
+    "stray_mt": 5.67868255909837,
+    "virial_residual": 0.07498216125588186,
+    "field_residual": 0.008761951146225244,
     "diagnostics": {
       "active_constraints": [
         {
-          "headroom": 0.034563028618292746,
-          "name": "structural_stress",
-          "utilization": 0.9654369713817073
-        },
-        {
-          "headroom": 0.0404633897703206,
-          "name": "compression",
-          "utilization": 0.9595366102296794
-        },
-        {
-          "headroom": 0.09059585268148052,
+          "headroom": 0.03636516981904969,
           "name": "former_buckling",
-          "utilization": 0.9094041473185195
+          "utilization": 0.9636348301809503
         },
         {
-          "headroom": 0.4793554171387465,
-          "name": "virial_residual",
-          "utilization": 0.5206445828612535
+          "headroom": 0.06005824809514171,
+          "name": "structural_stress",
+          "utilization": 0.9399417519048583
         },
         {
-          "headroom": 0.8275427399121618,
-          "name": "field_energy_residual",
-          "utilization": 0.17245726008783824
+          "headroom": 0.07916281528914926,
+          "name": "compression",
+          "utilization": 0.9208371847108507
         },
         {
-          "headroom": 0.8626679087928101,
+          "headroom": 0.1473123871164087,
           "name": "critical_current",
-          "utilization": 0.13733209120718992
+          "utilization": 0.8526876128835913
         },
         {
-          "headroom": 0.9495934555367387,
+          "headroom": 0.3751486562009845,
+          "name": "virial_residual",
+          "utilization": 0.6248513437990155
+        },
+        {
+          "headroom": 0.6325544617152398,
           "name": "band_tension",
-          "utilization": 0.05040654446326129
+          "utilization": 0.36744553828476023
         },
         {
-          "headroom": 0.9801551400122617,
+          "headroom": 0.9123804885377476,
+          "name": "field_energy_residual",
+          "utilization": 0.08761951146225244
+        },
+        {
+          "headroom": 0.9695393498945624,
           "name": "conductor_strain",
-          "utilization": 0.019844859987738307
+          "utilization": 0.03046065010543768
         }
       ],
-      "conductor_mass_fraction": 0.05135677919886496,
+      "conductor_mass_fraction": 0.025274775014693173,
       "crushing_tax_basis": "support_utilization_estimate",
-      "crushing_tax_fraction": 0.9504976951764114,
+      "crushing_tax_fraction": 0.9789083242791925,
       "equilibrium_residual": 0.0,
-      "strain_compatibility_utilization": 0.05040654446326129,
-      "structural_mass_fraction": 0.944921715062087,
+      "strain_compatibility_utilization": 0.36744553828476023,
+      "structural_mass_fraction": 0.9728937195494595,
       "theoretical_material_wh_kg": 34.69079939668175,
-      "virial_efficiency_k": 0.000461498154509625,
+      "virial_efficiency_k": 0.0015797385172897198,
       "waterfall": [
         {
           "name": "material_allowable",
@@ -703,15 +892,15 @@
         },
         {
           "name": "tension_with_crushing",
-          "wh_kg": 34.5952000639498
+          "wh_kg": 34.64189418476356
         },
         {
           "name": "installed_structure",
-          "wh_kg": 0.016009739900032238
+          "wh_kg": 0.05480239200250913
         },
         {
           "name": "magnet_assembly",
-          "wh_kg": 0.015127950884036389
+          "wh_kg": 0.053316902995528666
         }
       ]
     }
@@ -721,26 +910,53 @@
     "family": "curve_3d",
     "coupling": "decoupled",
     "materials": [
-      "rebco 15.0 K",
-      "aramid",
-      "steel"
+      "nb3sn 4.2 K",
+      "carbon",
+      "stainless"
     ],
-    "source": "decoupled_utility_map_elites",
-    "trial": 9,
-    "config_sha256": "0f943857c82d51d0ab3a5dcbde550c77d29fe97d3ed822ec2dbad75f3ab2999d",
+    "source": "installed_drive_curve_3d_r2",
+    "trial": 26,
+    "config_sha256": "779461bfad1f1ce41bef051f48accca242a07fe7f1bfa5cafe3a76733cdccd7c",
+    "physical_coils": 1,
+    "fill": 0.72,
+    "map_cell": [
+      4,
+      0
+    ],
+    "mesh_7": {
+      "level": 7,
+      "feasible": true,
+      "mechanical_supported": true,
+      "violations": [],
+      "violation_score": 6.661338147750939e-16,
+      "mass_kg": 4077.6413097669783,
+      "wh_kg": 1.6451747904750502,
+      "peak_t": 9.868911375526922,
+      "energy_kwh": 6.708432687428298,
+      "energy_j": 24150357.67474187,
+      "field_energy_j": 22503392.59583939,
+      "field_residual": 0.06819630173117452,
+      "virial_residual": 0.1193106102922461
+    },
+    "relative_energy_shift": 0.0,
+    "relative_peak_shift": 0.0,
     "model": "truss_membrane_lp",
+    "level": 7,
+    "mechanical_supported": true,
+    "energy_j": 24150357.67474187,
+    "field_energy_j": 22503392.59583939,
     "feasible": true,
     "violations": [],
     "violation_score": 6.661338147750939e-16,
-    "mass_kg": 6153.261042242661,
-    "wh_kg": 1.09943071586401,
-    "structural_wh_kg": 2.9338899694697,
-    "energy_kwh": 6.765084192570972,
-    "peak_t": 6.503498158349313,
-    "crushing_ratio": 1.1131251058669858,
-    "stray_mt": 0.16515539455704328,
-    "virial_residual": 0.11188561400085906,
-    "field_residual": 0.06502113081944427,
+    "mass_kg": 4077.6413097669783,
+    "wh_kg": 1.6451747904750502,
+    "structural_wh_kg": 2.3334071180702445,
+    "energy_kwh": 6.708432687428298,
+    "peak_t": 9.868911375526922,
+    "crushing_ratio": 1.396326061657392,
+    "stray_mt": 0.1482327044871795,
+    "virial_residual": 0.1193106102922461,
+    "field_residual": 0.06819630173117452,
     "diagnostics": {
       "active_constraints": [
         {
@@ -759,65 +975,65 @@
           "utilization": 1.0000000000000002
         },
         {
-          "headroom": 0.06761988332617452,
+          "headroom": 0.0057449142312824275,
           "name": "virial_residual",
-          "utilization": 0.9323801166738255
+          "utilization": 0.9942550857687176
         },
         {
-          "headroom": 0.3497886918055573,
-          "name": "field_energy_residual",
-          "utilization": 0.6502113081944427
-        },
-        {
-          "headroom": 0.39296187683284445,
+          "headroom": 0.2775330396475769,
           "name": "band_tension",
-          "utilization": 0.6070381231671556
+          "utilization": 0.7224669603524231
         },
         {
-          "headroom": 0.8727489945121011,
-          "name": "conductor_strain",
-          "utilization": 0.12725100548789892
+          "headroom": 0.31803698268825475,
+          "name": "field_energy_residual",
+          "utilization": 0.6819630173117452
         },
         {
-          "headroom": 0.8801090159193315,
-          "name": "diameter",
-          "utilization": 0.11989098408066842
-        },
-        {
-          "headroom": 0.9314024693592307,
+          "headroom": 0.4222357988334998,
           "name": "critical_current",
-          "utilization": 0.06859753064076934
+          "utilization": 0.5777642011665002
         },
         {
-          "headroom": 0.999999950528627,
+          "headroom": 0.7661363873397966,
+          "name": "conductor_strain",
+          "utilization": 0.23386361266020333
+        },
+        {
+          "headroom": 0.8856087027310052,
+          "name": "diameter",
+          "utilization": 0.11439129726899477
+        },
+        {
+          "headroom": 0.9999999661095447,
           "name": "static_equilibrium",
-          "utilization": 4.947137296219457e-08
+          "utilization": 3.3890455377936986e-08
         }
       ],
-      "conductor_mass_fraction": 0.5857628715730516,
+      "conductor_mass_fraction": 0.2760058098084889,
       "crushing_tax_basis": "installed_compression_members",
-      "crushing_tax_fraction": 0.3598658823400335,
-      "equilibrium_residual": 4.947137296219456e-14,
-      "strain_compatibility_utilization": 0.6070381231671556,
-      "structural_mass_fraction": 0.37473481531508557,
-      "theoretical_material_wh_kg": 183.03811057434245,
-      "virial_efficiency_k": 0.016028847545812467,
+      "crushing_tax_fraction": 0.6212188540312744,
+      "equilibrium_residual": 3.389045537793698e-14,
+      "strain_compatibility_utilization": 0.7224669603524231,
+      "structural_mass_fraction": 0.7050526150085756,
+      "theoretical_material_wh_kg": 321.30219391365887,
+      "virial_efficiency_k": 0.007262344180249462,
       "waterfall": [
         {
           "name": "material_allowable",
-          "wh_kg": 183.03811057434245
+          "wh_kg": 321.30219391365887
         },
         {
           "name": "tension_with_crushing",
-          "wh_kg": 86.61962799369822
+          "wh_kg": 134.08116660527983
         },
         {
           "name": "installed_structure",
-          "wh_kg": 2.9338899694697
+          "wh_kg": 2.3334071180702445
         },
         {
           "name": "magnet_assembly",
-          "wh_kg": 1.09943071586401
+          "wh_kg": 1.6451747904750502
         }
       ]
     }
@@ -831,73 +1047,100 @@
       "titanium",
       "titanium"
     ],
-    "source": "force",
-    "trial": 985,
-    "config_sha256": "e8cacd36c2fe98c34fe7eb7ee3768994530024f2741a0a4b1a32e01353c39cf5",
+    "source": "helical_balance",
+    "trial": 993,
+    "config_sha256": "9001539d601d64625a620767eb7689e49cb1b26cda8928166f067eec6d6b0470",
+    "physical_coils": 3,
+    "fill": 0.72,
+    "map_cell": [
+      0,
+      1
+    ],
+    "mesh_7": {
+      "level": 7,
+      "feasible": true,
+      "mechanical_supported": true,
+      "violations": [],
+      "violation_score": 0.0,
+      "mass_kg": 1046.0101967825722,
+      "wh_kg": 0.053316902995528666,
+      "peak_t": 3.728030068702504,
+      "energy_kwh": 0.05577002419419025,
+      "energy_j": 200772.0870990849,
+      "field_energy_j": 199012.93188039702,
+      "field_residual": 0.008761951146225244,
+      "virial_residual": 0.07498216125588186
+    },
+    "relative_energy_shift": 0.0,
+    "relative_peak_shift": 0.0,
     "model": "band_former",
+    "level": 7,
+    "mechanical_supported": true,
+    "energy_j": 200772.0870990849,
+    "field_energy_j": 199012.93188039702,
     "feasible": true,
     "violations": [],
     "violation_score": 0.0,
-    "mass_kg": 1184.8335770907188,
-    "wh_kg": 0.015127950884036389,
-    "structural_wh_kg": 0.016009739900032238,
-    "energy_kwh": 0.01792410415998554,
-    "peak_t": 1.3677519669661637,
-    "crushing_ratio": 0.0027633698477024056,
-    "stray_mt": 5.270760285661321,
-    "virial_residual": 0.06247734994335041,
-    "field_residual": 0.017245726008783824,
+    "mass_kg": 1046.0101967825722,
+    "wh_kg": 0.053316902995528666,
+    "structural_wh_kg": 0.05480239200250914,
+    "energy_kwh": 0.05577002419419025,
+    "peak_t": 3.728030068702504,
+    "crushing_ratio": 0.0014117360805202311,
+    "stray_mt": 5.67868255909837,
+    "virial_residual": 0.07498216125588186,
+    "field_residual": 0.008761951146225244,
     "diagnostics": {
       "active_constraints": [
         {
-          "headroom": 0.034563028618292746,
-          "name": "structural_stress",
-          "utilization": 0.9654369713817073
-        },
-        {
-          "headroom": 0.0404633897703206,
-          "name": "compression",
-          "utilization": 0.9595366102296794
-        },
-        {
-          "headroom": 0.09059585268148052,
+          "headroom": 0.03636516981904969,
           "name": "former_buckling",
-          "utilization": 0.9094041473185195
+          "utilization": 0.9636348301809503
         },
         {
-          "headroom": 0.4793554171387465,
-          "name": "virial_residual",
-          "utilization": 0.5206445828612535
+          "headroom": 0.06005824809514171,
+          "name": "structural_stress",
+          "utilization": 0.9399417519048583
         },
         {
-          "headroom": 0.8275427399121618,
-          "name": "field_energy_residual",
-          "utilization": 0.17245726008783824
+          "headroom": 0.07916281528914926,
+          "name": "compression",
+          "utilization": 0.9208371847108507
         },
         {
-          "headroom": 0.8626679087928101,
+          "headroom": 0.1473123871164087,
           "name": "critical_current",
-          "utilization": 0.13733209120718992
+          "utilization": 0.8526876128835913
         },
         {
-          "headroom": 0.9495934555367387,
+          "headroom": 0.3751486562009845,
+          "name": "virial_residual",
+          "utilization": 0.6248513437990155
+        },
+        {
+          "headroom": 0.6325544617152398,
           "name": "band_tension",
-          "utilization": 0.05040654446326129
+          "utilization": 0.36744553828476023
         },
         {
-          "headroom": 0.9801551400122617,
+          "headroom": 0.9123804885377476,
+          "name": "field_energy_residual",
+          "utilization": 0.08761951146225244
+        },
+        {
+          "headroom": 0.9695393498945624,
           "name": "conductor_strain",
-          "utilization": 0.019844859987738307
+          "utilization": 0.03046065010543768
         }
       ],
-      "conductor_mass_fraction": 0.05135677919886496,
+      "conductor_mass_fraction": 0.025274775014693173,
       "crushing_tax_basis": "support_utilization_estimate",
-      "crushing_tax_fraction": 0.9504976951764114,
+      "crushing_tax_fraction": 0.9789083242791925,
       "equilibrium_residual": 0.0,
-      "strain_compatibility_utilization": 0.05040654446326129,
-      "structural_mass_fraction": 0.944921715062087,
+      "strain_compatibility_utilization": 0.36744553828476023,
+      "structural_mass_fraction": 0.9728937195494595,
       "theoretical_material_wh_kg": 34.69079939668175,
-      "virial_efficiency_k": 0.000461498154509625,
+      "virial_efficiency_k": 0.0015797385172897198,
       "waterfall": [
         {
           "name": "material_allowable",
@@ -905,15 +1148,15 @@
         },
         {
           "name": "tension_with_crushing",
-          "wh_kg": 34.5952000639498
+          "wh_kg": 34.64189418476356
         },
         {
           "name": "installed_structure",
-          "wh_kg": 0.016009739900032238
+          "wh_kg": 0.05480239200250913
         },
         {
           "name": "magnet_assembly",
-          "wh_kg": 0.015127950884036389
+          "wh_kg": 0.053316902995528666
         }
       ]
     }
@@ -927,83 +1170,110 @@
       "carbon",
       "titanium"
     ],
-    "source": "shield",
-    "trial": 1978,
-    "config_sha256": "d65c4ef071b5323857a677b1f1a14d55f9a9cdb21540d72dd2b2fc9e3f7191b4",
+    "source": "shield_trim",
+    "trial": 1158,
+    "config_sha256": "b5e3142cdac138de3dc1cbfe4a4a71437affe233d6499eb1cb8f680cdd71fbf2",
+    "physical_coils": 2,
+    "fill": 0.72,
+    "map_cell": [
+      4,
+      0
+    ],
+    "mesh_7": {
+      "level": 7,
+      "feasible": true,
+      "mechanical_supported": true,
+      "violations": [],
+      "violation_score": 0.0,
+      "mass_kg": 48.255854196654084,
+      "wh_kg": 1.0869396352030734,
+      "peak_t": 5.227023372918282,
+      "energy_kwh": 0.052451200556923885,
+      "energy_j": 188824.32200492598,
+      "field_energy_j": 185721.22140015298,
+      "field_residual": 0.01643379714977633,
+      "virial_residual": 0.033377257139315386
+    },
+    "relative_energy_shift": 0.0,
+    "relative_peak_shift": 0.0,
     "model": "band_former",
+    "level": 7,
+    "mechanical_supported": true,
+    "energy_j": 188824.32200492598,
+    "field_energy_j": 185721.22140015298,
     "feasible": true,
     "violations": [],
     "violation_score": 0.0,
-    "mass_kg": 77.24560812856966,
-    "wh_kg": 0.9195483337726885,
-    "structural_wh_kg": 1.2928442690241155,
-    "energy_kwh": 0.07103107024588429,
-    "peak_t": 5.2696484838315785,
-    "crushing_ratio": 2.3626449399230203,
-    "stray_mt": 0.016958540274437384,
-    "virial_residual": 0.027507265299428374,
-    "field_residual": 0.014132709454135806,
+    "mass_kg": 48.255854196654084,
+    "wh_kg": 1.0869396352030734,
+    "structural_wh_kg": 1.7595766274334435,
+    "energy_kwh": 0.052451200556923885,
+    "peak_t": 5.227023372918282,
+    "crushing_ratio": 1.5265583194707393,
+    "stray_mt": 0.06893443433747286,
+    "virial_residual": 0.033377257139315386,
+    "field_residual": 0.01643379714977633,
     "diagnostics": {
       "active_constraints": [
         {
-          "headroom": 0.018582509904524924,
+          "headroom": 0.07923006173784408,
           "name": "structural_stress",
-          "utilization": 0.9814174900954751
+          "utilization": 0.9207699382621559
         },
         {
-          "headroom": 0.051216082181817835,
-          "name": "compression",
-          "utilization": 0.9487839178181822
-        },
-        {
-          "headroom": 0.0980847344275928,
+          "headroom": 0.08210223065306488,
           "name": "former_buckling",
-          "utilization": 0.9019152655724072
+          "utilization": 0.9178977693469351
         },
         {
-          "headroom": 0.20394697091703073,
-          "name": "critical_current",
-          "utilization": 0.7960530290829693
+          "headroom": 0.09885192339957682,
+          "name": "compression",
+          "utilization": 0.9011480766004232
         },
         {
-          "headroom": 0.28124133188875833,
+          "headroom": 0.29996669314661584,
           "name": "band_tension",
-          "utilization": 0.7187586681112417
+          "utilization": 0.7000333068533842
         },
         {
-          "headroom": 0.5985849478777956,
-          "name": "conductor_strain",
-          "utilization": 0.40141505212220435
-        },
-        {
-          "headroom": 0.7707727891714302,
-          "name": "virial_residual",
-          "utilization": 0.22922721082856978
-        },
-        {
-          "headroom": 0.8304145972556262,
+          "headroom": 0.3106556566252715,
           "name": "stray_field",
-          "utilization": 0.16958540274437384
+          "utilization": 0.6893443433747285
         },
         {
-          "headroom": 0.8586729054586419,
+          "headroom": 0.36192519715407667,
+          "name": "critical_current",
+          "utilization": 0.6380748028459233
+        },
+        {
+          "headroom": 0.617415559189605,
+          "name": "conductor_strain",
+          "utilization": 0.382584440810395
+        },
+        {
+          "headroom": 0.721856190505705,
+          "name": "virial_residual",
+          "utilization": 0.2781438094942949
+        },
+        {
+          "headroom": 0.8356620285022367,
           "name": "field_energy_residual",
-          "utilization": 0.14132709454135806
+          "utilization": 0.1643379714977633
         },
         {
-          "headroom": 0.9227543918714304,
+          "headroom": 0.9517441458033459,
           "name": "mass",
-          "utilization": 0.07724560812856966
+          "utilization": 0.04825585419665408
         }
       ],
-      "conductor_mass_fraction": 0.27049836195317367,
+      "conductor_mass_fraction": 0.35812130348187793,
       "crushing_tax_basis": "support_utilization_estimate",
-      "crushing_tax_fraction": 0.9348742709710576,
+      "crushing_tax_fraction": 0.9394543249777527,
       "equilibrium_residual": 0.0,
-      "strain_compatibility_utilization": 0.7187586681112417,
-      "structural_mass_fraction": 0.7112599373370747,
+      "strain_compatibility_utilization": 0.7000333068533842,
+      "structural_mass_fraction": 0.6177279342409242,
       "theoretical_material_wh_kg": 321.30219391365887,
-      "virial_efficiency_k": 0.004023764211742457,
+      "virial_efficiency_k": 0.005476391573928317,
       "waterfall": [
         {
           "name": "material_allowable",
@@ -1011,15 +1281,15 @@
         },
         {
           "name": "tension_with_crushing",
-          "wh_kg": 95.55043712733296
+          "wh_kg": 127.16990992749572
         },
         {
           "name": "installed_structure",
-          "wh_kg": 1.2928442690241155
+          "wh_kg": 1.7595766274334435
         },
         {
           "name": "magnet_assembly",
-          "wh_kg": 0.9195483337726885
+          "wh_kg": 1.0869396352030734
         }
       ]
     }
@@ -1031,85 +1301,112 @@
     "materials": [
       "nbti 4.2 K",
       "carbon",
-      "titanium"
+      "carbon"
     ],
-    "source": "density_decoupled_compact_r3",
-    "trial": 161,
-    "config_sha256": "dc6792041e9085dd071881d357fe340fb07cc5049af07337ad71c1973c8f54cb",
+    "source": "packing_decoupled_500",
+    "trial": 57,
+    "config_sha256": "c63d7c86f63e864eb9860b20ac36b999e4af675341ef5574a46ef444d19937b4",
+    "physical_coils": 1,
+    "fill": 0.72,
+    "map_cell": [
+      2,
+      0
+    ],
+    "mesh_7": {
+      "level": 7,
+      "feasible": true,
+      "mechanical_supported": true,
+      "violations": [],
+      "violation_score": 0.0,
+      "mass_kg": 497.4999999999999,
+      "wh_kg": 6.330898103235899,
+      "peak_t": 5.715395339766168,
+      "energy_kwh": 3.149621806359859,
+      "energy_j": 11338638.502895493,
+      "field_energy_j": 11251919.8733709,
+      "field_residual": 0.0076480636985161166,
+      "virial_residual": 0.021676223860737975
+    },
+    "relative_energy_shift": 0.0,
+    "relative_peak_shift": 0.0,
     "model": "band_former",
+    "level": 7,
+    "mechanical_supported": true,
+    "energy_j": 11338638.502895493,
+    "field_energy_j": 11251919.8733709,
     "feasible": true,
     "violations": [],
     "violation_score": 0.0,
-    "mass_kg": 478.54044156406565,
-    "wh_kg": 5.424672052005726,
-    "structural_wh_kg": 18.562084527827125,
-    "energy_kwh": 2.5959249591070663,
-    "peak_t": 6.703569652937033,
-    "crushing_ratio": 0.5405157926670614,
-    "stray_mt": 0.015996030985172934,
-    "virial_residual": 0.02316505372795219,
-    "field_residual": 0.011570677394806883,
+    "mass_kg": 497.4999999999999,
+    "wh_kg": 6.330898103235899,
+    "structural_wh_kg": 14.66238319948528,
+    "energy_kwh": 3.149621806359859,
+    "peak_t": 5.715395339766168,
+    "crushing_ratio": 0.37259706438617923,
+    "stray_mt": 0.03986733745762616,
+    "virial_residual": 0.021676223860737975,
+    "field_residual": 0.0076480636985161166,
     "diagnostics": {
       "active_constraints": [
         {
-          "headroom": 0.04291911687186867,
-          "name": "mass",
-          "utilization": 0.9570808831281313
-        },
-        {
-          "headroom": 0.04368107584956826,
-          "name": "compression",
-          "utilization": 0.9563189241504317
-        },
-        {
-          "headroom": 0.04368107584956826,
-          "name": "structural_stress",
-          "utilization": 0.9563189241504317
-        },
-        {
-          "headroom": 0.07295584364164132,
+          "headroom": 0.00010278320935641627,
           "name": "critical_current",
-          "utilization": 0.9270441563583587
+          "utilization": 0.9998972167906436
         },
         {
-          "headroom": 0.1247019643399454,
+          "headroom": 0.001148992836453977,
           "name": "former_buckling",
-          "utilization": 0.8752980356600546
+          "utilization": 0.998851007163546
         },
         {
-          "headroom": 0.28781893335693487,
+          "headroom": 0.0050000000000002265,
+          "name": "mass",
+          "utilization": 0.9949999999999998
+        },
+        {
+          "headroom": 0.022762305751075518,
+          "name": "compression",
+          "utilization": 0.9772376942489245
+        },
+        {
+          "headroom": 0.022762305751075518,
+          "name": "structural_stress",
+          "utilization": 0.9772376942489245
+        },
+        {
+          "headroom": 0.28005234752789465,
           "name": "band_tension",
-          "utilization": 0.7121810666430651
+          "utilization": 0.7199476524721053
         },
         {
-          "headroom": 0.5733366354605567,
+          "headroom": 0.5985894388145814,
           "name": "conductor_strain",
-          "utilization": 0.42666336453944326
+          "utilization": 0.40141056118541857
         },
         {
-          "headroom": 0.8069578856003984,
+          "headroom": 0.8193648011605168,
           "name": "virial_residual",
-          "utilization": 0.1930421143996016
+          "utilization": 0.18063519883948315
         },
         {
-          "headroom": 0.8842932260519312,
+          "headroom": 0.9235193630148388,
           "name": "field_energy_residual",
-          "utilization": 0.11570677394806883
+          "utilization": 0.07648063698516117
         },
         {
-          "headroom": 0.9740353211827155,
+          "headroom": 0.9490104974905955,
           "name": "diameter",
-          "utilization": 0.025964678817284453
+          "utilization": 0.05098950250940452
         }
       ],
-      "conductor_mass_fraction": 0.6599339342698428,
+      "conductor_mass_fraction": 0.5298283920408711,
       "crushing_tax_basis": "support_utilization_estimate",
-      "crushing_tax_fraction": 0.7959677321340878,
+      "crushing_tax_fraction": 0.8878684625119794,
       "equilibrium_residual": 0.0,
-      "strain_compatibility_utilization": 0.7121810666430651,
-      "structural_mass_fraction": 0.29224476614538597,
+      "strain_compatibility_utilization": 0.7199476524721053,
+      "structural_mass_fraction": 0.4317782462170368,
       "theoretical_material_wh_kg": 321.30219391365887,
-      "virial_efficiency_k": 0.05777142166920645,
+      "virial_efficiency_k": 0.04563424550853018,
       "waterfall": [
         {
           "name": "material_allowable",
@@ -1117,15 +1414,15 @@
         },
         {
           "name": "tension_with_crushing",
-          "wh_kg": 208.56793253472293
+          "wh_kg": 234.0834045549588
         },
         {
           "name": "installed_structure",
-          "wh_kg": 18.562084527827125
+          "wh_kg": 14.66238319948528
         },
         {
           "name": "magnet_assembly",
-          "wh_kg": 5.424672052005726
+          "wh_kg": 6.330898103235899
         }
       ]
     }
@@ -1136,102 +1433,129 @@
     "coupling": "bonded",
     "materials": [
       "nbti 4.2 K",
-      "titanium",
+      "aramid",
       "titanium"
     ],
-    "source": "density_bonded_compact_r3",
-    "trial": 240,
-    "config_sha256": "867b4bcc28a152ae8beb2afd19f609f34831dcb979bba5abfaf6f26ca9f6e341",
+    "source": "packing_bonded_500",
+    "trial": 12,
+    "config_sha256": "ece2ac0dbe50442988b490e17b69898c8044f86084fc83d1d3155b9c2c54a6a6",
+    "physical_coils": 1,
+    "fill": 0.72,
+    "map_cell": [
+      2,
+      0
+    ],
+    "mesh_7": {
+      "level": 7,
+      "feasible": true,
+      "mechanical_supported": true,
+      "violations": [],
+      "violation_score": 0.0,
+      "mass_kg": 497.4999999999999,
+      "wh_kg": 6.521344049203155,
+      "peak_t": 5.567721858419125,
+      "energy_kwh": 3.244368664478569,
+      "energy_j": 11679727.192122849,
+      "field_energy_j": 11591510.505876126,
+      "field_residual": 0.007552974893644704,
+      "virial_residual": 0.02165685029783959
+    },
+    "relative_energy_shift": 0.0,
+    "relative_peak_shift": 0.0,
     "model": "band_former",
+    "level": 7,
+    "mechanical_supported": true,
+    "energy_j": 11679727.192122849,
+    "field_energy_j": 11591510.505876126,
     "feasible": true,
     "violations": [],
     "violation_score": 0.0,
-    "mass_kg": 486.81554638958903,
-    "wh_kg": 6.3620175589291525,
-    "structural_wh_kg": 16.184329542943534,
-    "energy_kwh": 3.0971290540902547,
-    "peak_t": 5.563610483393247,
-    "crushing_ratio": 0.388711037447364,
-    "stray_mt": 0.03794259450738315,
-    "virial_residual": 0.021755132336823024,
-    "field_residual": 0.007773294452215196,
+    "mass_kg": 497.4999999999999,
+    "wh_kg": 6.521344049203155,
+    "structural_wh_kg": 16.806845112057932,
+    "energy_kwh": 3.244368664478569,
+    "peak_t": 5.567721858419125,
+    "crushing_ratio": 0.3764289231644327,
+    "stray_mt": 0.04159813718858189,
+    "virial_residual": 0.02165685029783959,
+    "field_residual": 0.007552974893644704,
     "diagnostics": {
       "active_constraints": [
         {
-          "headroom": 0.015338521739363231,
+          "headroom": 6.388899158271677e-06,
           "name": "critical_current",
-          "utilization": 0.9846614782606368
+          "utilization": 0.9999936111008417
         },
         {
-          "headroom": 0.02636890722082197,
-          "name": "mass",
-          "utilization": 0.973631092779178
-        },
-        {
-          "headroom": 0.041171257917603676,
-          "name": "compression",
-          "utilization": 0.9588287420823963
-        },
-        {
-          "headroom": 0.041171257917603676,
-          "name": "structural_stress",
-          "utilization": 0.9588287420823963
-        },
-        {
-          "headroom": 0.0656556537943761,
+          "headroom": 0.000659329044980006,
           "name": "former_buckling",
-          "utilization": 0.9343443462056239
+          "utilization": 0.99934067095502
         },
         {
-          "headroom": 0.4998263111522032,
-          "name": "band_tension",
-          "utilization": 0.5001736888477968
+          "headroom": 0.0050000000000002265,
+          "name": "mass",
+          "utilization": 0.9949999999999998
         },
         {
-          "headroom": 0.5271846706886502,
+          "headroom": 0.05598302865510363,
+          "name": "compression",
+          "utilization": 0.9440169713448964
+        },
+        {
+          "headroom": 0.05598302865510363,
+          "name": "structural_stress",
+          "utilization": 0.9440169713448964
+        },
+        {
+          "headroom": 0.5191806305922366,
           "name": "conductor_strain",
-          "utilization": 0.47281532931134984
+          "utilization": 0.48081936940776343
         },
         {
-          "headroom": 0.8187072305264748,
+          "headroom": 0.760178903391652,
+          "name": "band_tension",
+          "utilization": 0.23982109660834808
+        },
+        {
+          "headroom": 0.8195262475180034,
           "name": "virial_residual",
-          "utilization": 0.1812927694735252
+          "utilization": 0.1804737524819966
         },
         {
-          "headroom": 0.922267055477848,
+          "headroom": 0.924470251063553,
           "name": "field_energy_residual",
-          "utilization": 0.07773294452215196
+          "utilization": 0.07552974893644704
         },
         {
-          "headroom": 0.9513992322153009,
+          "headroom": 0.9485413037121969,
           "name": "diameter",
-          "utilization": 0.048600767784699093
+          "utilization": 0.051458696287803044
         }
       ],
-      "conductor_mass_fraction": 0.5658956851479822,
+      "conductor_mass_fraction": 0.5706326625181665,
       "crushing_tax_basis": "support_utilization_estimate",
-      "crushing_tax_fraction": 0.9657501706279462,
+      "crushing_tax_fraction": 0.9955559993272463,
       "equilibrium_residual": 0.0,
-      "strain_compatibility_utilization": 0.5001736888477968,
-      "structural_mass_fraction": 0.39309738114564236,
-      "theoretical_material_wh_kg": 34.69079939668175,
-      "virial_efficiency_k": 0.46653089073789394,
+      "strain_compatibility_utilization": 0.23982109660834808,
+      "structural_mass_fraction": 0.38801714454573455,
+      "theoretical_material_wh_kg": 183.03811057434245,
+      "virial_efficiency_k": 0.09182156141866255,
       "waterfall": [
         {
           "name": "material_allowable",
-          "wh_kg": 34.69079939668175
+          "wh_kg": 183.03811057434245
         },
         {
           "name": "tension_with_crushing",
-          "wh_kg": 24.98057440405173
+          "wh_kg": 132.98043036870718
         },
         {
           "name": "installed_structure",
-          "wh_kg": 16.18432954294353
+          "wh_kg": 16.806845112057932
         },
         {
           "name": "magnet_assembly",
-          "wh_kg": 6.3620175589291525
+          "wh_kg": 6.521344049203155
         }
       ]
     }
@@ -1241,98 +1565,509 @@
     "family": "toroidal",
     "coupling": "bonded",
     "materials": [
-      "nb3sn 4.2 K",
-      "stainless",
+      "nbti 4.2 K",
+      "carbon",
       "titanium"
     ],
-    "source": "bonded_utility_map_elites",
-    "trial": 1661,
-    "config_sha256": "b43529d4cb6084874936995c57c0ec79e33c3295f16e4b0991004ae9bfd32cdd",
+    "source": "installed_drive_toroidal_r2",
+    "trial": 267,
+    "config_sha256": "802d294124ce93894876261db7068017e3e0e8d54aed325fcb3cb20d77e92a9d",
+    "physical_coils": 3,
+    "fill": 0.72,
+    "map_cell": [
+      7,
+      1
+    ],
+    "mesh_7": {
+      "level": 7,
+      "feasible": true,
+      "mechanical_supported": true,
+      "violations": [],
+      "violation_score": 0.0,
+      "mass_kg": 473733.6065822476,
+      "wh_kg": 0.03654817899472257,
+      "peak_t": 4.666883398288222,
+      "energy_kwh": 17.314100649183466,
+      "energy_j": 62330762.33706048,
+      "field_energy_j": 60518692.71362969,
+      "field_residual": 0.029071834764860083,
+      "virial_residual": 0.03168076493843275
+    },
+    "relative_energy_shift": 0.0,
+    "relative_peak_shift": 0.0,
     "model": "band_former",
+    "level": 7,
+    "mechanical_supported": true,
+    "energy_j": 62330762.33706048,
+    "field_energy_j": 60518692.71362969,
     "feasible": true,
     "violations": [],
     "violation_score": 0.0,
-    "mass_kg": 473448.992115602,
-    "wh_kg": 0.0020384572850777236,
-    "structural_wh_kg": 0.0021987688884967473,
-    "energy_kwh": 0.9651055470907546,
-    "peak_t": 1.476973605476845,
-    "crushing_ratio": 10.17726741511107,
-    "stray_mt": 0.03292810993663366,
-    "virial_residual": 0.05506759054934407,
-    "field_residual": 0.032486240155106594,
+    "mass_kg": 473733.6065822476,
+    "wh_kg": 0.03654817899472257,
+    "structural_wh_kg": 0.03672702785537417,
+    "energy_kwh": 17.314100649183466,
+    "peak_t": 4.666883398288222,
+    "crushing_ratio": 12.027910992052085,
+    "stray_mt": 0.12746392062721765,
+    "virial_residual": 0.03168076493843275,
+    "field_residual": 0.029071834764860083,
     "diagnostics": {
       "active_constraints": [
         {
-          "headroom": 0.03586915360284859,
-          "name": "former_buckling",
-          "utilization": 0.9641308463971514
-        },
-        {
-          "headroom": 0.1257656085253337,
+          "headroom": 0.0006429283267652686,
           "name": "structural_stress",
-          "utilization": 0.8742343914746663
+          "utilization": 0.9993570716732347
         },
         {
-          "headroom": 0.18566010683154355,
+          "headroom": 0.09862138477749482,
+          "name": "former_buckling",
+          "utilization": 0.9013786152225052
+        },
+        {
+          "headroom": 0.11661070660215267,
           "name": "compression",
-          "utilization": 0.8143398931684565
+          "utilization": 0.8833892933978473
         },
         {
-          "headroom": 0.2916411570755668,
-          "name": "diameter",
-          "utilization": 0.7083588429244332
-        },
-        {
-          "headroom": 0.5411034120887994,
-          "name": "virial_residual",
-          "utilization": 0.4588965879112006
-        },
-        {
-          "headroom": 0.6751375984489341,
-          "name": "field_energy_residual",
-          "utilization": 0.32486240155106594
-        },
-        {
-          "headroom": 0.9693660154095797,
-          "name": "band_tension",
-          "utilization": 0.030633984590420313
-        },
-        {
-          "headroom": 0.9901971249310655,
-          "name": "conductor_strain",
-          "utilization": 0.0098028750689345
-        },
-        {
-          "headroom": 0.9964091069074117,
+          "headroom": 0.3453274513015411,
           "name": "critical_current",
-          "utilization": 0.00359089309258831
+          "utilization": 0.6546725486984589
+        },
+        {
+          "headroom": 0.42717506086801815,
+          "name": "diameter",
+          "utilization": 0.5728249391319818
+        },
+        {
+          "headroom": 0.7092816523513992,
+          "name": "field_energy_residual",
+          "utilization": 0.29071834764860083
+        },
+        {
+          "headroom": 0.7359936255130604,
+          "name": "virial_residual",
+          "utilization": 0.2640063744869396
+        },
+        {
+          "headroom": 0.8079767429332378,
+          "name": "conductor_strain",
+          "utilization": 0.19202325706676215
+        },
+        {
+          "headroom": 0.9132934632187528,
+          "name": "band_tension",
+          "utilization": 0.08670653678124719
         }
       ],
-      "conductor_mass_fraction": 0.0682274356424263,
+      "conductor_mass_fraction": 0.004540647253892673,
       "crushing_tax_basis": "support_utilization_estimate",
-      "crushing_tax_fraction": 0.8833934915068365,
+      "crushing_tax_fraction": 0.9659678484348042,
       "equilibrium_residual": 0.0,
-      "strain_compatibility_utilization": 0.030633984590420313,
-      "structural_mass_fraction": 0.9270902893625051,
-      "theoretical_material_wh_kg": 5.555555555555555,
-      "virial_efficiency_k": 0.0003957783999294145,
+      "strain_compatibility_utilization": 0.08670653678124719,
+      "structural_mass_fraction": 0.995130320336405,
+      "theoretical_material_wh_kg": 321.30219391365887,
+      "virial_efficiency_k": 0.00011430680695956763,
       "waterfall": [
         {
           "name": "material_allowable",
-          "wh_kg": 5.555555555555555
+          "wh_kg": 321.30219391365887
         },
         {
           "name": "tension_with_crushing",
-          "wh_kg": 0.4970405868651528
+          "wh_kg": 24.66260278487281
         },
         {
           "name": "installed_structure",
-          "wh_kg": 0.0021987688884967473
+          "wh_kg": 0.03672702785537417
         },
         {
           "name": "magnet_assembly",
-          "wh_kg": 0.0020384572850777236
+          "wh_kg": 0.03654817899472257
+        }
+      ]
+    }
+  },
+  "mirror": {
+    "file": "14_mirrored_multicoil_niche.json",
+    "family": "freeform",
+    "coupling": "bonded",
+    "materials": [
+      "nbti 4.2 K",
+      "titanium",
+      "carbon"
+    ],
+    "source": "bonded_utility_map_elites",
+    "trial": 4650,
+    "config_sha256": "3d244a7f2bd03b77f034e2e73bf6a64fbbe2db3ee4fb1e286339e45a4b46a156",
+    "physical_coils": 4,
+    "fill": 0.72,
+    "map_cell": [
+      1,
+      1
+    ],
+    "mesh_7": {
+      "level": 7,
+      "feasible": true,
+      "mechanical_supported": true,
+      "violations": [],
+      "violation_score": 0.0,
+      "mass_kg": 26167.718742809455,
+      "wh_kg": 2.548473164271846,
+      "peak_t": 3.5346173383436525,
+      "energy_kwh": 66.6877289862633,
+      "energy_j": 240075824.35054785,
+      "field_energy_j": 232598552.65557647,
+      "field_residual": 0.031145458794940573,
+      "virial_residual": 0.007153535286610335
+    },
+    "relative_energy_shift": 0.0,
+    "relative_peak_shift": 0.0,
+    "model": "band_former",
+    "level": 7,
+    "mechanical_supported": true,
+    "energy_j": 240075824.35054785,
+    "field_energy_j": 232598552.65557647,
+    "feasible": true,
+    "violations": [],
+    "violation_score": 0.0,
+    "mass_kg": 26167.718742809455,
+    "wh_kg": 2.548473164271846,
+    "structural_wh_kg": 3.669169723380187,
+    "energy_kwh": 66.6877289862633,
+    "peak_t": 3.5346173383436525,
+    "crushing_ratio": 0.31685917556919363,
+    "stray_mt": 3.505154470037555,
+    "virial_residual": 0.007153535286610335,
+    "field_residual": 0.031145458794940573,
+    "diagnostics": {
+      "active_constraints": [
+        {
+          "headroom": 0.06380786338872835,
+          "name": "former_buckling",
+          "utilization": 0.9361921366112717
+        },
+        {
+          "headroom": 0.4782484070628241,
+          "name": "compression",
+          "utilization": 0.5217515929371759
+        },
+        {
+          "headroom": 0.4782484070628241,
+          "name": "structural_stress",
+          "utilization": 0.5217515929371759
+        },
+        {
+          "headroom": 0.5560790808395624,
+          "name": "diameter",
+          "utilization": 0.4439209191604377
+        },
+        {
+          "headroom": 0.6885454120505943,
+          "name": "field_energy_residual",
+          "utilization": 0.3114545879494057
+        },
+        {
+          "headroom": 0.739337001460558,
+          "name": "critical_current",
+          "utilization": 0.26066299853944197
+        },
+        {
+          "headroom": 0.7934306485600733,
+          "name": "conductor_strain",
+          "utilization": 0.2065693514399267
+        },
+        {
+          "headroom": 0.9272873815875344,
+          "name": "band_tension",
+          "utilization": 0.07271261841246554
+        },
+        {
+          "headroom": 0.9403872059449139,
+          "name": "virial_residual",
+          "utilization": 0.05961279405508613
+        }
+      ],
+      "conductor_mass_fraction": 0.2847984414483221,
+      "crushing_tax_basis": "support_utilization_estimate",
+      "crushing_tax_fraction": 0.9660666036894344,
+      "equilibrium_residual": 0.0,
+      "strain_compatibility_utilization": 0.07271261841246554,
+      "structural_mass_fraction": 0.694563990330785,
+      "theoretical_material_wh_kg": 34.69079939668175,
+      "virial_efficiency_k": 0.10576780550439409,
+      "waterfall": [
+        {
+          "name": "material_allowable",
+          "wh_kg": 34.69079939668175
+        },
+        {
+          "name": "tension_with_crushing",
+          "wh_kg": 26.343590901955892
+        },
+        {
+          "name": "installed_structure",
+          "wh_kg": 3.669169723380187
+        },
+        {
+          "name": "magnet_assembly",
+          "wh_kg": 2.548473164271846
+        }
+      ]
+    }
+  },
+  "high_nb3sn": {
+    "file": "15_high_field_nb3sn.json",
+    "family": "freeform",
+    "coupling": "bonded",
+    "materials": [
+      "nb3sn 4.2 K",
+      "carbon",
+      "titanium"
+    ],
+    "source": "high_field_refine_nb3sn",
+    "trial": 605,
+    "config_sha256": "512189322ccf65648cb563744b93c9cf969018b9d3eec157d1ca3f8f1f1dec55",
+    "physical_coils": 1,
+    "fill": 0.4470901355545439,
+    "map_cell": [
+      3,
+      0
+    ],
+    "mesh_7": {
+      "level": 7,
+      "feasible": true,
+      "mechanical_supported": true,
+      "violations": [],
+      "violation_score": 0.0,
+      "mass_kg": 9562.617986623784,
+      "wh_kg": 3.3360689393197984,
+      "peak_t": 8.02253747359088,
+      "energy_kwh": 31.90155284375643,
+      "energy_j": 114845590.23752315,
+      "field_energy_j": 112832827.5581353,
+      "field_residual": 0.0175258159692947,
+      "virial_residual": 0.031758559576487766
+    },
+    "relative_energy_shift": 0.0,
+    "relative_peak_shift": 0.0,
+    "model": "band_former",
+    "level": 7,
+    "mechanical_supported": true,
+    "energy_j": 114845590.23752315,
+    "field_energy_j": 112832827.5581353,
+    "feasible": true,
+    "violations": [],
+    "violation_score": 0.0,
+    "mass_kg": 9562.617986623784,
+    "wh_kg": 3.3360689393197984,
+    "structural_wh_kg": 9.062002995385814,
+    "energy_kwh": 31.90155284375643,
+    "peak_t": 8.02253747359088,
+    "crushing_ratio": 0.6981811504608524,
+    "stray_mt": 0.182246328085223,
+    "virial_residual": 0.031758559576487766,
+    "field_residual": 0.0175258159692947,
+    "diagnostics": {
+      "active_constraints": [
+        {
+          "headroom": 0.008716824158536696,
+          "name": "structural_stress",
+          "utilization": 0.9912831758414633
+        },
+        {
+          "headroom": 0.27840576184818655,
+          "name": "compression",
+          "utilization": 0.7215942381518134
+        },
+        {
+          "headroom": 0.32446305541201226,
+          "name": "conductor_strain",
+          "utilization": 0.6755369445879877
+        },
+        {
+          "headroom": 0.5789303506113774,
+          "name": "critical_current",
+          "utilization": 0.42106964938862257
+        },
+        {
+          "headroom": 0.6511486967146595,
+          "name": "former_buckling",
+          "utilization": 0.34885130328534053
+        },
+        {
+          "headroom": 0.735345336862602,
+          "name": "virial_residual",
+          "utilization": 0.26465466313739805
+        },
+        {
+          "headroom": 0.824741840307053,
+          "name": "field_energy_residual",
+          "utilization": 0.175258159692947
+        },
+        {
+          "headroom": 0.853146925443079,
+          "name": "band_tension",
+          "utilization": 0.14685307455692095
+        },
+        {
+          "headroom": 0.940134814439357,
+          "name": "diameter",
+          "utilization": 0.059865185560643
+        }
+      ],
+      "conductor_mass_fraction": 0.5186683908384141,
+      "crushing_tax_basis": "support_utilization_estimate",
+      "crushing_tax_fraction": 0.7210494960133053,
+      "equilibrium_residual": 0.0,
+      "strain_compatibility_utilization": 0.14685307455692095,
+      "structural_mass_fraction": 0.3681381413158279,
+      "theoretical_material_wh_kg": 321.30219391365887,
+      "virial_efficiency_k": 0.028203987296211798,
+      "waterfall": [
+        {
+          "name": "material_allowable",
+          "wh_kg": 321.30219391365887
+        },
+        {
+          "name": "tension_with_crushing",
+          "wh_kg": 189.20372177400736
+        },
+        {
+          "name": "installed_structure",
+          "wh_kg": 9.062002995385814
+        },
+        {
+          "name": "magnet_assembly",
+          "wh_kg": 3.3360689393197984
+        }
+      ]
+    }
+  },
+  "high_winding": {
+    "file": "16_high_field_single_winding.json",
+    "family": "freeform",
+    "coupling": "bonded",
+    "materials": [
+      "nbti 4.2 K",
+      "carbon",
+      "titanium"
+    ],
+    "source": "high_field_refine_nbti",
+    "trial": 853,
+    "config_sha256": "100c2066a2af952d53bf0a2d9cdb76a469471ba1a1f2fb44613ea6ab2fab7a44",
+    "physical_coils": 1,
+    "fill": 0.3249323852344571,
+    "map_cell": [
+      3,
+      0
+    ],
+    "mesh_7": {
+      "level": 7,
+      "feasible": true,
+      "mechanical_supported": true,
+      "violations": [],
+      "violation_score": 0.0,
+      "mass_kg": 96713.43089339652,
+      "wh_kg": 6.356653421201066,
+      "peak_t": 8.986458896577748,
+      "energy_kwh": 614.7737613646018,
+      "energy_j": 2213185540.9125667,
+      "field_energy_j": 2187162481.631053,
+      "field_residual": 0.01175819143964929,
+      "virial_residual": 0.0213444168364767
+    },
+    "relative_energy_shift": 0.0,
+    "relative_peak_shift": 0.0,
+    "model": "band_former",
+    "level": 7,
+    "mechanical_supported": true,
+    "energy_j": 2213185540.9125667,
+    "field_energy_j": 2187162481.631053,
+    "feasible": true,
+    "violations": [],
+    "violation_score": 0.0,
+    "mass_kg": 96713.43089339652,
+    "wh_kg": 6.356653421201066,
+    "structural_wh_kg": 10.786872910017625,
+    "energy_kwh": 614.7737613646018,
+    "peak_t": 8.986458896577748,
+    "crushing_ratio": 0.8477068959244174,
+    "stray_mt": 3.4241439803490414,
+    "virial_residual": 0.0213444168364767,
+    "field_residual": 0.01175819143964929,
+    "diagnostics": {
+      "active_constraints": [
+        {
+          "headroom": 0.025508242225177002,
+          "name": "former_buckling",
+          "utilization": 0.974491757774823
+        },
+        {
+          "headroom": 0.05355601827710288,
+          "name": "critical_current",
+          "utilization": 0.9464439817228971
+        },
+        {
+          "headroom": 0.1265887254946776,
+          "name": "compression",
+          "utilization": 0.8734112745053224
+        },
+        {
+          "headroom": 0.1265887254946776,
+          "name": "structural_stress",
+          "utilization": 0.8734112745053224
+        },
+        {
+          "headroom": 0.4499442229586387,
+          "name": "conductor_strain",
+          "utilization": 0.5500557770413613
+        },
+        {
+          "headroom": 0.7516267967103984,
+          "name": "band_tension",
+          "utilization": 0.2483732032896015
+        },
+        {
+          "headroom": 0.8221298596960275,
+          "name": "virial_residual",
+          "utilization": 0.1778701403039725
+        },
+        {
+          "headroom": 0.8351130752153192,
+          "name": "diameter",
+          "utilization": 0.1648869247846808
+        },
+        {
+          "headroom": 0.8824180856035071,
+          "name": "field_energy_residual",
+          "utilization": 0.1175819143964929
+        }
+      ],
+      "conductor_mass_fraction": 0.29608371334475864,
+      "crushing_tax_basis": "support_utilization_estimate",
+      "crushing_tax_fraction": 0.9911375444547506,
+      "equilibrium_residual": 0.0,
+      "strain_compatibility_utilization": 0.2483732032896015,
+      "structural_mass_fraction": 0.5892952919930786,
+      "theoretical_material_wh_kg": 321.30219391365887,
+      "virial_efficiency_k": 0.03357235996003283,
+      "waterfall": [
+        {
+          "name": "material_allowable",
+          "wh_kg": 321.30219391365887
+        },
+        {
+          "name": "tension_with_crushing",
+          "wh_kg": 173.892403942623
+        },
+        {
+          "name": "installed_structure",
+          "wh_kg": 10.786872910017625
+        },
+        {
+          "name": "magnet_assembly",
+          "wh_kg": 6.356653421201066
         }
       ]
     }

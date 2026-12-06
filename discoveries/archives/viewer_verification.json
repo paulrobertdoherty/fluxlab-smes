@@ -1,0 +1,162 @@
+[
+  {
+    "file": "01_champion_overall_decoupled.json",
+    "config_sha256": "cf12b885ae674103c166ab6f61cd01d7da81fd7644a5eb869c0d2ad14f09baf7",
+    "native_wh_kg": 10.103537457615896,
+    "viewer_wh_kg": 10.103537457615896,
+    "feasible": true,
+    "violations": [],
+    "virial_residual": 0.019137973867981994,
+    "field_residual": 0.006911139440563985
+  },
+  {
+    "file": "02_champion_overall_bonded.json",
+    "config_sha256": "dfab4742019f96cb60b7317b42405065a5c8f9e3fafae94f7680f550718bf28b",
+    "native_wh_kg": 10.470997021768467,
+    "viewer_wh_kg": 10.470997021768467,
+    "feasible": true,
+    "violations": [],
+    "virial_residual": 0.019050212157470714,
+    "field_residual": 0.00688599619316399
+  },
+  {
+    "file": "03_champion_compact_decoupled_1000kg.json",
+    "config_sha256": "eadeb333887e30d894e210c5526edf141933c89526aa623179fd70d4b6a5cd2a",
+    "native_wh_kg": 6.8523611264647455,
+    "viewer_wh_kg": 6.8523611264647455,
+    "feasible": true,
+    "violations": [],
+    "virial_residual": 0.019109471087304097,
+    "field_residual": 0.006860140886515542
+  },
+  {
+    "file": "04_champion_compact_bonded_1000kg.json",
+    "config_sha256": "5472cd46e5d25717ef7803042b0ae7091a69c47916a94bbc381921995cbfbddb",
+    "native_wh_kg": 7.16391802649761,
+    "viewer_wh_kg": 7.16391802649761,
+    "feasible": true,
+    "violations": [],
+    "virial_residual": 0.019271101850979466,
+    "field_residual": 0.006880517602325886
+  },
+  {
+    "file": "05_best_freeform.json",
+    "config_sha256": "dfab4742019f96cb60b7317b42405065a5c8f9e3fafae94f7680f550718bf28b",
+    "native_wh_kg": 10.470997021768467,
+    "viewer_wh_kg": 10.470997021768467,
+    "feasible": true,
+    "violations": [],
+    "virial_residual": 0.019050212157470714,
+    "field_residual": 0.00688599619316399
+  },
+  {
+    "file": "06_best_contour_toroid.json",
+    "config_sha256": "a340c9ca6b77a809a28ee66904372aa3d21b01a20e6bc047b6e5294bce561759",
+    "native_wh_kg": 6.498218488562647,
+    "viewer_wh_kg": 6.493961576250068,
+    "feasible": true,
+    "violations": [],
+    "virial_residual": 0.06439850320322038,
+    "field_residual": 0.043525038762291635
+  },
+  {
+    "file": "07_best_helical.json",
+    "config_sha256": "9001539d601d64625a620767eb7689e49cb1b26cda8928166f067eec6d6b0470",
+    "native_wh_kg": 0.053316902995528666,
+    "viewer_wh_kg": 0.053316902995528666,
+    "feasible": true,
+    "violations": [],
+    "virial_residual": 0.07498216125588186,
+    "field_residual": 0.008761951146225244
+  },
+  {
+    "file": "08_best_curve_3d.json",
+    "config_sha256": "779461bfad1f1ce41bef051f48accca242a07fe7f1bfa5cafe3a76733cdccd7c",
+    "native_wh_kg": 1.6451747904750502,
+    "viewer_wh_kg": 1.6451747904133784,
+    "feasible": true,
+    "violations": [],
+    "virial_residual": 0.11931061029105416,
+    "field_residual": 0.06819630173216618
+  },
+  {
+    "file": "09_lowest_crushing_force_balanced.json",
+    "config_sha256": "9001539d601d64625a620767eb7689e49cb1b26cda8928166f067eec6d6b0470",
+    "native_wh_kg": 0.053316902995528666,
+    "viewer_wh_kg": 0.053316902995528666,
+    "feasible": true,
+    "violations": [],
+    "virial_residual": 0.07498216125588186,
+    "field_residual": 0.008761951146225244
+  },
+  {
+    "file": "10_best_low_stray_shielded.json",
+    "config_sha256": "b5e3142cdac138de3dc1cbfe4a4a71437affe233d6499eb1cb8f680cdd71fbf2",
+    "native_wh_kg": 1.0869396352030734,
+    "viewer_wh_kg": 1.0869396352030734,
+    "feasible": true,
+    "violations": [],
+    "virial_residual": 0.033377257139315386,
+    "field_residual": 0.01643379714977633
+  },
+  {
+    "file": "11_best_decoupled_500kg.json",
+    "config_sha256": "c63d7c86f63e864eb9860b20ac36b999e4af675341ef5574a46ef444d19937b4",
+    "native_wh_kg": 6.330898103235899,
+    "viewer_wh_kg": 6.330898103235899,
+    "feasible": true,
+    "violations": [],
+    "virial_residual": 0.021676223860737975,
+    "field_residual": 0.0076480636985161166
+  },
+  {
+    "file": "12_best_bonded_500kg.json",
+    "config_sha256": "ece2ac0dbe50442988b490e17b69898c8044f86084fc83d1d3155b9c2c54a6a6",
+    "native_wh_kg": 6.521344049203155,
+    "viewer_wh_kg": 6.521344049203155,
+    "feasible": true,
+    "violations": [],
+    "virial_residual": 0.02165685029783959,
+    "field_residual": 0.007552974893644704
+  },
+  {
+    "file": "13_best_discrete_toroidal.json",
+    "config_sha256": "802d294124ce93894876261db7068017e3e0e8d54aed325fcb3cb20d77e92a9d",
+    "native_wh_kg": 0.03654817899472257,
+    "viewer_wh_kg": 0.03654817899472257,
+    "feasible": true,
+    "violations": [],
+    "virial_residual": 0.031680764938409656,
+    "field_residual": 0.029071834764860083
+  },
+  {
+    "file": "14_mirrored_multicoil_niche.json",
+    "config_sha256": "3d244a7f2bd03b77f034e2e73bf6a64fbbe2db3ee4fb1e286339e45a4b46a156",
+    "native_wh_kg": 2.548473164271846,
+    "viewer_wh_kg": 2.548473164271846,
+    "feasible": true,
+    "violations": [],
+    "virial_residual": 0.007153535286610335,
+    "field_residual": 0.031145458794940573
+  },
+  {
+    "file": "15_high_field_nb3sn.json",
+    "config_sha256": "512189322ccf65648cb563744b93c9cf969018b9d3eec157d1ca3f8f1f1dec55",
+    "native_wh_kg": 3.3360689393197984,
+    "viewer_wh_kg": 3.3360689393197984,
+    "feasible": true,
+    "violations": [],
+    "virial_residual": 0.031758559576487766,
+    "field_residual": 0.0175258159692947
+  },
+  {
+    "file": "16_high_field_single_winding.json",
+    "config_sha256": "100c2066a2af952d53bf0a2d9cdb76a469471ba1a1f2fb44613ea6ab2fab7a44",
+    "native_wh_kg": 6.356653421201066,
+    "viewer_wh_kg": 6.356653421201066,
+    "feasible": true,
+    "violations": [],
+    "virial_residual": 0.0213444168364767,
+    "field_residual": 0.01175819143964929
+  }
+]

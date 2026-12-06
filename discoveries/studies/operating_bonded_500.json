@@ -1,0 +1,27 @@
+{
+  "algorithm": "fixed_mesh_current_bracketing",
+  "coupling": "bonded",
+  "mass_cap_kg": 500,
+  "parents": [
+    {
+      "study": "transfer_bonded_500",
+      "trial": 2378
+    },
+    {
+      "study": "transfer_bonded_500",
+      "trial": 2253
+    },
+    {
+      "study": "transfer_bonded_500",
+      "trial": 2375
+    }
+  ],
+  "steps": [
+    0.32,
+    0.22,
+    0.15,
+    0.09,
+    0.05
+  ],
+  "current_bisections": 10
+}

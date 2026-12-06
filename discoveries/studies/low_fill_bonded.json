@@ -1,0 +1,32 @@
+{
+  "coupling": "bonded",
+  "algorithm": "seeded_fixed_mesh_pattern_search",
+  "parents": [
+    {
+      "study": "current_trim_bonded",
+      "trial": 123
+    },
+    {
+      "study": "utility_packing_bonded",
+      "trial": 9865
+    },
+    {
+      "study": "utility_packing_bonded",
+      "trial": 9761
+    },
+    {
+      "study": "utility_packing_bonded",
+      "trial": 9812
+    }
+  ],
+  "radius_m": 10,
+  "relative_widths": [
+    0.25,
+    0.13,
+    0.065,
+    0.0325
+  ],
+  "proposals_per_round": 96,
+  "current_bisections": 10,
+  "seed": 70201
+}

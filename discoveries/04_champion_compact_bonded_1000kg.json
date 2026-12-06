@@ -10,17 +10,17 @@
   "plate_thickness": 0.0001,
   "family": "freeform",
   "count": 1,
-  "radius": 1.3581380309628268,
-  "build": 0.01932004267697759,
-  "height": 0.4412925050587602,
+  "radius": 1.5577806002309882,
+  "build": 0.02045474128399696,
+  "height": 0.44904410980774173,
   "gap": 0.062,
   "turns": 1000,
-  "current": 2903.548722937765,
+  "current": 3055.999690390684,
   "connection": "series",
-  "band": 0.00039600047598510927,
-  "former": 0.020799121776678565,
+  "band": 0.00033671686266343855,
+  "former": 0.022316614313617054,
   "fill": 0.72,
-  "prestress_mpa": 40.71317849591761,
+  "prestress_mpa": 20.0239480060384,
   "auxiliary_mass": 0.0,
   "major_radius": 1.6,
   "safety": 1.5,
@@ -148,11 +148,11 @@
   },
   "limits": {
     "mass": 1000,
-    "diameter": 40.0,
+    "diameter": 40,
     "height": null,
     "min_kwh": null,
     "stray_mt": null,
-    "probe_radius": 35.0
+    "probe_radius": 35
   },
   "poses": [
     {

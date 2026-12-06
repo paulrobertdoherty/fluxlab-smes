@@ -1,0 +1,83 @@
+{
+  "commit": "add96bbd9e22de1b4bbd541755152e0bd6687175",
+  "champions": {
+    "B": {
+      "file": "01_champion_overall_decoupled.json",
+      "source": "density_decoupled_utility_r3",
+      "trial": 313,
+      "wh_kg": 6.647277804077507
+    },
+    "A": {
+      "file": "02_champion_overall_bonded.json",
+      "source": "density_bonded_utility_r4",
+      "trial": 555,
+      "wh_kg": 6.9539181900235265
+    },
+    "B1000": {
+      "file": "03_champion_compact_decoupled_1000kg.json",
+      "source": "density_decoupled_compact_r3",
+      "trial": 563,
+      "wh_kg": 5.831669168330782
+    },
+    "A1000": {
+      "file": "04_champion_compact_bonded_1000kg.json",
+      "source": "density_bonded_compact_r5",
+      "trial": 690,
+      "wh_kg": 6.715730051357797
+    },
+    "freeform": {
+      "file": "05_best_freeform.json",
+      "source": "density_bonded_utility_r4",
+      "trial": 555,
+      "wh_kg": 6.9539181900235265
+    },
+    "contour_toroid": {
+      "file": "06_best_contour_toroid.json",
+      "source": "bonded_utility_map_elites",
+      "trial": 263,
+      "wh_kg": 1.6518923383439177
+    },
+    "helical": {
+      "file": "07_best_helical.json",
+      "source": "force",
+      "trial": 985,
+      "wh_kg": 0.015127950884036389
+    },
+    "curve_3d": {
+      "file": "08_best_curve_3d.json",
+      "source": "decoupled_utility_map_elites",
+      "trial": 9,
+      "wh_kg": 1.09943071586401
+    },
+    "force": {
+      "file": "09_lowest_crushing_force_balanced.json",
+      "source": "force",
+      "trial": 985,
+      "wh_kg": 0.015127950884036389
+    },
+    "shield": {
+      "file": "10_best_low_stray_shielded.json",
+      "source": "shield",
+      "trial": 1978,
+      "wh_kg": 0.9195483337726885
+    },
+    "B500": {
+      "file": "11_best_decoupled_500kg.json",
+      "source": "density_decoupled_compact_r3",
+      "trial": 161,
+      "wh_kg": 5.424672052005726
+    },
+    "A500": {
+      "file": "12_best_bonded_500kg.json",
+      "source": "density_bonded_compact_r3",
+      "trial": 240,
+      "wh_kg": 6.3620175589291525
+    },
+    "toroidal": {
+      "file": "13_best_discrete_toroidal.json",
+      "source": "bonded_utility_map_elites",
+      "trial": 1661,
+      "wh_kg": 0.0020384572850777236
+    }
+  }
+}
