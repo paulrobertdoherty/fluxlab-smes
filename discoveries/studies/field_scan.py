@@ -1,9 +1,10 @@
 """Test higher fields on a slender radial build with several axial aspect ratios."""
+import argparse
 import itertools
 from scan import Fluxlab, OUT, verified, write_json
 
 
-def run():
+def run(high_field=False):
     server = Fluxlab()
     rows = []
     best = {}
@@ -12,15 +13,21 @@ def run():
         base = db["default_config"]
         mat = {v["id"]: {k: x for k, x in v.items() if k != "specificTensileJPerKg"}
                for v in db["structures"] + db["superconductors"]}
-        cases = itertools.product(["bonded", "decoupled"], [.5, 2., 5.], [.04, .10],
-                                  [.40, .85], [2.5e6, 4e6, 6e6, 8.5e6],
-                                  [("nbti", 4.2), ("nb3sn", 4.2), ("rebco", 15), ("mgb2", 20)])
+        conductors = [("nbti", 4.2), ("nb3sn", 4.2), ("rebco", 15), ("mgb2", 20)]
+        if high_field:
+            cases = itertools.product(
+                ("bonded", "decoupled"), (1., 3.), (.10, .25, .50), (.5, 1., 2.),
+                (3e6, 5e6, 7e6, 9e6, 11e6, 12e6, 14e6), conductors)
+        else:
+            cases = itertools.product(
+                ("bonded", "decoupled"), (.5, 2., 5.), (.04, .10), (.40, .85),
+                (2.5e6, 4e6, 6e6, 8.5e6), conductors)
         while group := list(itertools.islice(cases, 24)):
             configs = [dict(base, family="freeform", count=1, poses=[dict(x=0,y=0,z=0,
                             tilt=0,azimuth=0,reverse=False)], coupling=coupling, radius=radius,
                             height=h*radius, build=b*radius, turns=1000,
                             current=amp*radius/1000, sc=dict(mat[sc],temperature=temp),
-                            reinforcement=mat["carbon"], support=mat["carbon"],
+                            reinforcement=mat["carbon"], support=mat["titanium" if high_field else "carbon"],
                             limits=dict(base["limits"],probe_radius=35,diameter=40))
                        for coupling,radius,b,h,amp,(sc,temp) in group]
             output = server.call("evaluate_batch", configs=configs, auto_size=True)["results"]
@@ -35,19 +42,27 @@ def run():
                     continue
                 row.update({k:r[k] for k in ("wh_kg","mass_kg","energy_kwh","peak_t",
                                               "virial_residual","field_residual","crushing_ratio")})
-                for label, eligible in [("overall",True), ("1000kg",r["mass_kg"]<=1000),
-                                        ("500kg",r["mass_kg"]<=500), ("above8t",r["peak_t"]>8)]:
+                classes = [("overall", True), ("1000kg", r["mass_kg"] <= 1000),
+                           ("500kg", r["mass_kg"] <= 500), ("above8t", r["peak_t"] > 8)]
+                if high_field and point[-1][0] == "nb3sn":
+                    classes.append(("nb3sn_above8t", r["peak_t"] > 8))
+                for label, eligible in classes:
                     key=f"{point[0]}_{label}"
                     if eligible and (key not in best or row["wh_kg"] > best[key][0]["wh_kg"]):
                         best[key]=row,data["config"]
-        write_json(OUT/"archives/field_scan.json", rows)
+        tag = "high_field" if high_field else "field"
+        output = "high_field_scan.json" if high_field else "field_scan.json"
+        write_json(OUT / "archives" / output, rows)
         for key, (row,c) in best.items():
             assert verified(server.call("evaluate_config", config=c)["result"])
-            write_json(OUT/f"seeds/field_{key}.json", c)
-        write_json(OUT/"studies/field_selections.json", {k:v[0]["id"] for k,v in best.items()})
+            write_json(OUT/f"seeds/{tag}_{key}.json", c)
+        write_json(OUT/f"studies/{tag}_selections.json", {k:v[0]["id"] for k,v in best.items()})
     finally:
         server.close()
 
 
 if __name__ == "__main__":
-    run()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--high-field", action="store_true",
+                        help="Extend to broader builds and 14 MA-turn/m")
+    run(parser.parse_args().high_field)
