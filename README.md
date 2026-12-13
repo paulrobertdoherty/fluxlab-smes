@@ -2,6 +2,8 @@
 
 Fluxlab is an interactive theoretical research workbench for superconducting magnetic energy storage. It searches a bounded, reproducible design space for the highest stored magnetic energy per kilogram of modeled magnet assembly.
 
+To continue the toroidal magnet studies, start with the [mobile Codex handoff](CODEX_MOBILE_HANDOFF.md) and the [progress graph](discoveries/headroom/progress/progress.png).
+
 ## Run the application
 
 Use Rust 1.88 or newer, Node.js 22 or newer, and npm. The lockfiles pin the Rust and JavaScript dependencies. The repository includes a built WebAssembly engine, a numerical reference suite and a reproducible demonstration study.
