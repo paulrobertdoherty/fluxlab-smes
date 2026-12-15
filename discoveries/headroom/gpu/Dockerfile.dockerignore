@@ -1,0 +1,9 @@
+**
+!Cargo.toml
+!Cargo.lock
+!src/**
+!data/materials.json
+!discoveries/headroom/independent_supports/**
+!discoveries/headroom/force_balance/**
+!discoveries/headroom/gpu/**
+**/__pycache__
