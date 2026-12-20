@@ -1,0 +1,420 @@
+{
+  "source_base": "a075da4d682fc1690a06333d1abbe3756c44a18a",
+  "device_run": false,
+  "cpu_comparisons": [
+    {
+      "case": "512",
+      "level": 7,
+      "cpu_seconds": 40.272869205999996,
+      "host_seconds": 42.24256205000029,
+      "host_stage_seconds": {
+        "field_energy": 24.14023948,
+        "loads": 2.875097695,
+        "matrix": 3.696679237,
+        "truss": 11.185036363
+      },
+      "cpu_wh_kg": 17.73811915334349,
+      "host_wh_kg": 17.738119153343575,
+      "max_matrix_difference_h": 7.986500349943526e-12,
+      "max_force_difference_n": 0.0
+    },
+    {
+      "case": "512",
+      "level": 10,
+      "cpu_seconds": 47.19383194000011,
+      "host_seconds": 55.03214548599999,
+      "host_stage_seconds": {
+        "field_energy": 33.101523484,
+        "loads": 4.677472154,
+        "matrix": 5.877734726,
+        "truss": 10.765511461
+      },
+      "cpu_wh_kg": 17.595617116796447,
+      "host_wh_kg": 17.595617116796866,
+      "max_matrix_difference_h": 1.8260948309034575e-11,
+      "max_force_difference_n": 0.0
+    },
+    {
+      "case": "480",
+      "level": 7,
+      "cpu_seconds": 24.683291265000207,
+      "host_seconds": 25.16482539000026,
+      "host_stage_seconds": {
+        "field_energy": 13.672901617,
+        "loads": 1.566788201,
+        "matrix": 2.132579546,
+        "truss": 7.505876318
+      },
+      "cpu_wh_kg": 17.706718077622746,
+      "host_wh_kg": 17.70671807762392,
+      "max_matrix_difference_h": 1.5631940186722204e-11,
+      "max_force_difference_n": 0.0
+    },
+    {
+      "case": "radial",
+      "level": 7,
+      "cpu_seconds": 37.613768160999825,
+      "host_seconds": 41.286896049999996,
+      "host_stage_seconds": {
+        "field_energy": 23.762164274,
+        "loads": 2.874849916,
+        "matrix": 3.765923192,
+        "truss": 10.508858532
+      },
+      "cpu_wh_kg": 17.748071070140316,
+      "host_wh_kg": 17.74807107014048,
+      "max_matrix_difference_h": 1.6569856597925536e-11,
+      "max_force_difference_n": 0.0
+    }
+  ],
+  "workers": {
+    "cpu": {
+      "info": {
+        "device": "FluxLab independent-support CPU reference",
+        "precision": "FP32 screen, FP64 full"
+      },
+      "digest": "cedcb6a76c7c6313a8ca7cb0a51c166d9351cfe459203ab450e1fe850dafb2c3"
+    },
+    "host": {
+      "info": {
+        "device": "CPU FP64 host mirror",
+        "precision": "fp64"
+      },
+      "digest": "8e994c46bf0a72fec4e807b040eb9408b8cafd7745e2d134064969f4daa76758"
+    }
+  },
+  "legacy_screen_max_relative_differences": {
+    "drive": 4.1653274163167e-09,
+    "peak": 1.7050640045424004e-06,
+    "diameter": 0.0,
+    "fill": 3.45811625879211e-06,
+    "bearing": 1.413046503140336e-07,
+    "beam": 2.0670575917591805e-08,
+    "attachments": 0.0012758264118064577,
+    "pack": 1.5187424186047238e-06
+  },
+  "search_runs": [
+    {
+      "settings": {
+        "backend": "host",
+        "backend_id": "8e994c46bf0a72fec4e807b040eb9408b8cafd7745e2d134064969f4daa76758",
+        "finalists": 1,
+        "generations": 1,
+        "population": 4,
+        "python": [
+          3,
+          12
+        ],
+        "seed": 123,
+        "shortlist": 1
+      },
+      "calls": {
+        "full": {
+          "count": 1,
+          "seconds": 51.8196592219997
+        },
+        "screen": {
+          "count": 16,
+          "seconds": 22.119754832999206
+        },
+        "verify": {
+          "count": 4,
+          "seconds": 174.75132532700036
+        }
+      },
+      "screen_ranks": [
+        {
+          "id": 1,
+          "partial_kg": 1704744.5726595344
+        },
+        {
+          "id": 2,
+          "partial_kg": 1705310.5279589156
+        },
+        {
+          "id": 3,
+          "partial_kg": 1705741.988037291
+        },
+        {
+          "id": 0,
+          "partial_kg": 1706260.805463107
+        }
+      ],
+      "selected": 1,
+      "study_512_overrides": {
+        "contour": {
+          "a": [
+            1.3,
+            0.0,
+            -0.004159225703798515,
+            0.0
+          ],
+          "alpha": [
+            -0.0005289633107138282,
+            0.0,
+            0.0
+          ],
+          "b": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "c": [
+            1.3,
+            0.02,
+            -0.017526965187268234,
+            0.0
+          ],
+          "continuous": true,
+          "d": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "fill": 0.177,
+        "current": 16068.167
+      },
+      "provisional_wh_kg": 17.58212843622515,
+      "cpu_verification": {
+        "7": {
+          "energy_kwh": 36679.5262294578,
+          "wh_kg": 17.684972760836843,
+          "mass_kg": 2074050.4792116028,
+          "compression_over_energy": 0.434328973914713,
+          "peak_t": 14.763567788496648,
+          "current_margin": 0.19356173233496643,
+          "bearing_mpa": 77.19555465844643,
+          "equilibrium_residual": 2.4418680316575538e-11,
+          "strength_utilization": 1.0000000000000002,
+          "buckling_utilization": 1.0000000000000004,
+          "field_residual": 0.024502492568672873,
+          "virial_residual": 0.04393252699254013,
+          "stray_mt_35m": 231.30493893608767,
+          "diameter_m": 39.80968226640144,
+          "study_pass": true,
+          "violations": []
+        },
+        "8": {
+          "energy_kwh": 36678.459414760284,
+          "wh_kg": 17.637902244800923,
+          "mass_kg": 2079525.0424733416,
+          "compression_over_energy": 0.4335596130170334,
+          "peak_t": 14.763083538757531,
+          "current_margin": 0.2284610067009316,
+          "bearing_mpa": 70.92227777567423,
+          "equilibrium_residual": 1.0559951483444485e-11,
+          "strength_utilization": 1.0000000000000002,
+          "buckling_utilization": 1.0000000000000004,
+          "field_residual": 0.024504225244960764,
+          "virial_residual": 0.04393736396253978,
+          "stray_mt_35m": 231.30745784181602,
+          "diameter_m": 39.80968226640144,
+          "study_pass": true,
+          "violations": []
+        },
+        "9": {
+          "energy_kwh": 36677.732707777956,
+          "wh_kg": 17.636463784539924,
+          "mass_kg": 2079653.447304417,
+          "compression_over_energy": 0.4309718791262009,
+          "peak_t": 14.762862666818192,
+          "current_margin": 0.16575292369212524,
+          "bearing_mpa": 81.66537125576482,
+          "equilibrium_residual": 1.2240865867540654e-11,
+          "strength_utilization": 1.0000000000000002,
+          "buckling_utilization": 1.0000000000000004,
+          "field_residual": 0.0245054560469099,
+          "virial_residual": 0.043940115852017625,
+          "stray_mt_35m": 231.30910011391003,
+          "diameter_m": 39.80968226640144,
+          "study_pass": true,
+          "violations": []
+        },
+        "10": {
+          "energy_kwh": 36677.09996191317,
+          "wh_kg": 17.582128436224497,
+          "mass_kg": 2086044.3657291948,
+          "compression_over_energy": 0.43081316811277043,
+          "peak_t": 14.7633072313313,
+          "current_margin": 0.20225966394853745,
+          "bearing_mpa": 75.81538774000894,
+          "equilibrium_residual": 1.0568946917903782e-10,
+          "strength_utilization": 1.0000000000000002,
+          "buckling_utilization": 1.0000000000000004,
+          "field_residual": 0.024506598234535715,
+          "virial_residual": 0.04394220449206765,
+          "stray_mt_35m": 231.310571909601,
+          "diameter_m": 39.80968226640144,
+          "study_pass": true,
+          "violations": []
+        }
+      },
+      "verified": true,
+      "improved_all_levels": false
+    },
+    {
+      "settings": {
+        "backend": "cpu",
+        "backend_id": "cedcb6a76c7c6313a8ca7cb0a51c166d9351cfe459203ab450e1fe850dafb2c3",
+        "finalists": 1,
+        "generations": 1,
+        "population": 4,
+        "python": [
+          3,
+          12
+        ],
+        "seed": 123,
+        "shortlist": 1
+      },
+      "calls": {
+        "full": {
+          "count": 1,
+          "seconds": 50.42738065200001
+        },
+        "screen": {
+          "count": 16,
+          "seconds": 9.45843845600075
+        },
+        "verify": {
+          "count": 4,
+          "seconds": 168.13714187600044
+        }
+      },
+      "screen_ranks": [
+        {
+          "id": 2,
+          "partial_kg": 1705189.8397908257
+        },
+        {
+          "id": 1,
+          "partial_kg": 1705230.533155616
+        },
+        {
+          "id": 3,
+          "partial_kg": 1705678.9831003463
+        },
+        {
+          "id": 0,
+          "partial_kg": 1705862.902721665
+        }
+      ],
+      "selected": 2,
+      "study_512_overrides": {
+        "contour": {
+          "a": [
+            1.3,
+            0.0,
+            0.010840774296201484,
+            0.0
+          ],
+          "alpha": [
+            0.0,
+            -0.0005915446809374812,
+            5.779977330737966e-05
+          ],
+          "b": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "c": [
+            1.3,
+            0.02,
+            -0.01998418654850623,
+            0.0
+          ],
+          "continuous": true,
+          "d": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "fill": 0.176,
+        "current": 16066.503
+      },
+      "provisional_wh_kg": 17.57869512518883,
+      "cpu_verification": {
+        "7": {
+          "energy_kwh": 36679.519629520095,
+          "wh_kg": 17.678367176560332,
+          "mass_kg": 2074825.0821576617,
+          "compression_over_energy": 0.4359533699057169,
+          "peak_t": 14.725193726488914,
+          "current_margin": 0.19352591185945778,
+          "bearing_mpa": 77.20680296316509,
+          "equilibrium_residual": 8.555439055146459e-12,
+          "strength_utilization": 1.0000000000000002,
+          "buckling_utilization": 1.0000000000000004,
+          "field_residual": 0.02473423093243099,
+          "virial_residual": 0.043930516681024656,
+          "stray_mt_35m": 231.37130068125273,
+          "diameter_m": 39.83968226640144,
+          "study_pass": true,
+          "violations": []
+        },
+        "8": {
+          "energy_kwh": 36678.47441410224,
+          "wh_kg": 17.652595447657273,
+          "mass_kg": 2077794.9918390014,
+          "compression_over_energy": 0.43333062535048394,
+          "peak_t": 14.725054903877087,
+          "current_margin": 0.2279764187610248,
+          "bearing_mpa": 70.95011164889227,
+          "equilibrium_residual": 1.617938558358714e-11,
+          "strength_utilization": 1.0000000000000002,
+          "buckling_utilization": 1.0000000000000004,
+          "field_residual": 0.024735946292679056,
+          "virial_residual": 0.04393532138720846,
+          "stray_mt_35m": 231.37387899161385,
+          "diameter_m": 39.83968226640144,
+          "study_pass": true,
+          "violations": []
+        },
+        "9": {
+          "energy_kwh": 36677.73894158728,
+          "wh_kg": 17.622885576404332,
+          "mass_kg": 2081256.1474436347,
+          "compression_over_energy": 0.43315964033965204,
+          "peak_t": 14.724562956807013,
+          "current_margin": 0.16530118916361658,
+          "bearing_mpa": 81.55601610560093,
+          "equilibrium_residual": 7.537300576402028e-12,
+          "strength_utilization": 1.0000000000000002,
+          "buckling_utilization": 1.0000000000000004,
+          "field_residual": 0.024737199103400997,
+          "virial_residual": 0.04393813254354417,
+          "stray_mt_35m": 231.3755559675205,
+          "diameter_m": 39.83968226640144,
+          "study_pass": true,
+          "violations": []
+        },
+        "10": {
+          "energy_kwh": 36677.110957790115,
+          "wh_kg": 17.57869512518883,
+          "mass_kg": 2086452.4184866725,
+          "compression_over_energy": 0.4345193684246343,
+          "peak_t": 14.724455741724725,
+          "current_margin": 0.2025589741971574,
+          "bearing_mpa": 75.67885416606872,
+          "equilibrium_residual": 7.529582465268505e-11,
+          "strength_utilization": 1.0000000000000002,
+          "buckling_utilization": 1.0000000000000004,
+          "field_residual": 0.02473834808810782,
+          "virial_residual": 0.0439402129855222,
+          "stray_mt_35m": 231.3770611111249,
+          "diameter_m": 39.83968226640144,
+          "study_pass": true,
+          "violations": []
+        }
+      },
+      "verified": true,
+      "improved_all_levels": false
+    }
+  ]
+}
