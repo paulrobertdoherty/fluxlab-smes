@@ -138,12 +138,14 @@ def enclose(B):
     return I(lower, upper) * UNIT
 
 
-def certify(pins, m, mirror, bars, verbose=False):
-    entries = prepare(pins, m, bars)
+def certify(pins, m, mirror, bars, verbose=False, subdivision=1):
+    # Adjacent rims may be offset by half of a mechanical sector.
+    divisions = m * subdivision
+    entries = prepare(pins, divisions, bars)
     rows = []
     for h in range(m // 2 + 1):
         for p in (-1, 1):
-            B = block(pins, m, mirror, entries, h, p)
+            B = block(pins, divisions, mirror, entries, h, p)
             bound = enclose(B)
             lo, hi = bound.display(5)
             row = dict(

@@ -30,7 +30,16 @@ def extract(name,level):
     r=item['result']
     n=item['request'].get('stations',128)*c['count']
     assert r['feasible'] and r['level']==level and r['current_margin']>=.15
-    assert c['fill']>0 and c['connection']=='series' and not c['poses']
+    assert c['fill']>0 and c['connection'] in ('series','independent')
+    assert len(r['packs'])==len(r['loads'])==c['count']
+    if c['connection']=='series':
+        assert not c['poses']
+        electrical={}
+    else:
+        # Allow a common scale on a fixed vector of signed drives. Different
+        # packs may have different areas. Keep magnitudes for the fill law.
+        electrical=dict(pack_drive_area=[[math.floor(abs(p['current'])*p['turns']),
+                           math.ceil(p['build']*p['height']*UM)] for p in r['packs']])
     _,beams,local,bars=member_loads(r,n)
     nodes={tuple(b['link'][0]):[0.,0.,0.] for b in beams}
     assert len(nodes)==n
@@ -63,7 +72,8 @@ def extract(name,level):
                 beam_lo_g=[math.floor(x['mass']*1000) for x in beams],
                 volume_lo_litre=math.floor(volume*1000),area_hi_mm2=math.ceil(c['build']*c['height']*UM),
                 drive_lo_At=math.floor(c['current']*c['turns']),
-                field_strain_lo=[[math.floor(l['peak_t']*UM),math.floor(l['strain']*10**9)] for l in r['loads']])
+                field_strain_lo=[[math.floor(l['peak_t']*UM),math.floor(l['strain']*10**9)] for l in r['loads']],
+                **electrical)
 
 
 def work_cut(pairs):
@@ -113,12 +123,15 @@ def fill_floor(h, s):
     j0=Q(2_000_000_000)
     bc=Q('27.6')*(1-(Q('4.2')/18)**2)
     need=Q(1,20)
-    for b,e in h['field_strain_lo']:
+    inputs=h.get('pack_drive_area',[(h['drive_lo_At'],h['area_hi_mm2'])]*h['coils'])
+    assert len(inputs)==len(h['field_strain_lo'])==h['coils']
+    for (b,e),(drive,area) in zip(h['field_strain_lo'],inputs):
+        assert drive>0 and area>0
         B=b*a/UM
         strain=min(Q(1),s)*e/10**9
         assert B<bc and strain<Q(1,400)
         jc=j0*(1-B/bc)/(1+B/5)*(1-(strain*400)**2)
-        need=max(need,h['drive_lo_At']*a*UM/(Q(85,100)*h['area_hi_mm2']*jc))
+        need=max(need,drive*a*UM/(Q(85,100)*area*jc))
     return need
 
 
@@ -154,7 +167,9 @@ def common_structure(items,cuts,graphs):
     beam, pickup and global bars. A member may be reused between load cases
     for free within its class. Do not add masses from separate meshes.
     """
-    assert len(items)==4 and all(len(h['beam_lo_g'])==512 for h in items)
+    assert len(items)==len(cuts)==len(graphs) and len(items)>1
+    assert len({len(h['beam_lo_g']) for h in items})==1
+    assert all(len(h['beam_lo_g'])==len(h['stations']) for h in items)
     assert len({h['name'] for h in items})==1
     # Scale s = (I/I0)^2 must be compatible with every input energy.
     s0=max(LOW/h['energy_hi_Wh'] for h in items)

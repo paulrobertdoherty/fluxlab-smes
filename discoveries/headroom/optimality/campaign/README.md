@@ -1,14 +1,21 @@
-# FluxLab optimality checkpoint
+# FluxLab magnet optimization
 
-The first study paused on 2026-12-24. The continuation began on 2026-12-26. Original revision 9767fa78ff2056ded973283b2684d145ac3fee04. The production solver is unchanged. This study uses an isolated driver. [DOMAIN.md](DOMAIN.md) records the comparison, exclusions, limits and 0.05 Wh/kg gap goal. [111 integrated solver evaluations](evaluations.csv) have [replay requests](requests.json) for 35 configurations. The 71 eligible rows are individual mesh passes, including controls and repeated hardware. Failed solves and out-of-band runs remain in the table. Analytical and interval results are separate.
+**The [five-ring O2d frame](WHEEL.md) exceeds 20 Wh/kg in a decoupled, loaded pin-frame model.** The [fixed design](wheel_fine.json) delivers at least 21.118715 Wh/kg across k = 32, 48, 64, 96 and 128 at 1,736.450 tonnes. The [interval check](wheel_fine_certificate.json) includes the nonlinear displacement solution, positive tension and [all loaded tangent blocks](wheel_fine_modes.csv). Finite strut ends conflict at shared vertices. The 149 mm radial motion needs a physical decoupling mechanism, and the unloaded frame needs stabilization. No buildable assembly has been established.
 
-**20 Wh/kg remains open in the reference O1 model.** Unlinked coaxial windings beat the two control examples on some numerical meshes. There is no verified win over the entire toroidal family or a demonstrated 20 Wh/kg machine.
+Use the [reproduction commands](WHEEL.md#reproduce-the-check) for the full verification.
+
+
+The first study paused on 2026-12-24. The continuation began on 2026-12-26. Original revision 9767fa78ff2056ded973283b2684d145ac3fee04. The production solver is unchanged. This study uses an isolated driver. [DOMAIN.md](DOMAIN.md) records the comparison, exclusions, limits and 0.05 Wh/kg gap goal. [114 integrated solver evaluations](evaluations.csv) have [replay requests](requests.json) for 36 configurations. The 74 eligible rows are individual mesh passes, including controls and repeated hardware. Failed solves and out-of-band runs remain in the table. Analytical and interval results are separate.
+
+## Reference O1 results from the first study
+
+**20 Wh/kg across refinements remains open in the reference O1 model.** Unlinked coaxial windings beat the two control examples on some numerical meshes. The reversed four-ring representation subsequently scored 20.163221 Wh/kg at 128 segments and 18.248865 at 256 and 18.672185 at 512, with separate sizing. There is no verified win over the entire toroidal family.
 
 | Case | Wh/kg | What this establishes |
 |---|---:|---|
 | Eight- and ten-wrap controls | 17.8967 / 17.8908 | Level 10 with 128 stations each. The order switches on level 7. |
 | wrap0161n128 | 18.1075 | Level 10. The unchanged winding misses the energy band on level 7. |
-| roundA3_086 | 18.5364 | Highest eligible O1 row, 640 segments. The 320-segment run scored 15.8590. Both runs resize the truss. |
+| roundA3_086 | 18.5364 | 640 segments. The 320-segment run scored 15.8590. Both runs resize the truss. |
 | four_ringsO1 | 17.9707 / 18.4368 | Same four unlinked rings, 256 / 512 segments. The finer LP used the extended iteration cap. |
 | matched_half / matched_scaled | 17.4635 / 18.0058 | Same four-ring winding, 112 stations, 224 / 448 segments. Mean interval 1.083 m versus 1.053 / 1.142 for the controls. |
 
@@ -30,7 +37,7 @@ The [native axial shells](NATIVE.md) have a fixed eleven-pack lower bound of 4.3
 
 ## Continuing work
 
-The [braced audit](BRACED.md) closes the previous stop point. The current work tests staggered trusses sharing beam endpoints and resumes the interrupted reference runs below.
+The [braced audit](BRACED.md) closes the previous stop point. The shared-hub trial passes the loaded tests. The next check separates struts sharing a pin and charges for the crossheads. The reference replays below have resumed.
 
 ## Local reproduction
 
@@ -59,11 +66,11 @@ bash "$d/check_lean.sh"
 
 On a clean checkout build the older control driver first with python3 -B discoveries/headroom/independent_supports/build.py after cargo build --locked --release --lib. The Lean script expects the already installed matching Lean and mathlib trees under target/optimality/lean. Full solver results are cached in target/optimality/raw and target/bundle_sweep. The graph bound can be checked from saved inputs without either cache. The [formal check log](lean-check.txt) records the tool versions.
 
-When requested, restart the interrupted work from the same environment.
+Reproduce the reference checks from the same environment.
 
 ```bash
 python3 -B "$d/wrap_refine.py"
-python3 -B "$d/wrap_refine.py" W066:10,7,8,9
+python3 -B "$d/wrap_refine.py" W066:10,7,8,9 W060:10,7,8,9 W067:10,7,8,9
 python3 -B "$d/order.py" four_rings-rev:1,2,4 four_rings-orig:1 orderA4_010:1,2,4
 python3 -B "$d/order.py" roundA3_086-rev:1,2,4 roundA4_010-rev:2,4
 python3 -B "$d/summary.py"

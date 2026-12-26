@@ -1,6 +1,7 @@
 """Test the near-tie around wrap0161 with one drive across levels 7–10."""
 from itertools import product
 import argparse
+import csv
 import math
 
 from common import HERE, TARGET, LEVELS, SWEEP, Runner, read, replay, save, show, table
@@ -78,6 +79,19 @@ def search(run):
     save(HERE / 'wrap_cases.json', selected)
 
 
+def recovered():
+    """Restore the three already energy-matched requests while the screen finishes."""
+    cases = {}
+    with (HERE / 'wrap_partial.csv').open() as f:
+        for row in csv.DictReader(f):
+            if row['issue']:
+                continue
+            c = make(*(float(row[k]) for k in ('minor','w','h','shape')))
+            c.update(current=float(row['drive']),fill=float(row['installed_fill']))
+            cases[row['name']] = dict(mode='full',config=c,stations=128,level=10,integrate=True)
+    return cases
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('jobs', nargs='*')
@@ -88,5 +102,9 @@ if __name__ == '__main__':
         for job in args.jobs:
             name, levels = job.split(':')
             for level in map(int, levels.split(',')):
-                q = dict(read(HERE / 'wrap_cases.json')[name], level=level)
+                file = HERE / 'wrap_cases.json'
+                cases = read(file) if file.exists() else recovered()
+                if file.exists() and name in recovered():
+                    assert cases[name] == recovered()[name]
+                q = dict(cases[name], level=level)
                 show(name, q, replay(run, name, q))
