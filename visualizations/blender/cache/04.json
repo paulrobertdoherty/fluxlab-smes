@@ -1,0 +1,512 @@
+{
+  "model": "band_former",
+  "coupling": "bonded",
+  "diagnostics": {
+    "theoretical_material_wh_kg": 183.03811057434245,
+    "virial_efficiency_k": 0.09004208505691694,
+    "crushing_tax_fraction": 0.9934035898521931,
+    "crushing_tax_basis": "support_utilization_estimate",
+    "strain_compatibility_utilization": 0.21010149713347392,
+    "conductor_mass_fraction": 0.5271284122443151,
+    "structural_mass_fraction": 0.4346738767234882,
+    "active_constraints": [
+      {
+        "name": "critical_current",
+        "utilization": 0.9999426999729554,
+        "headroom": 0.00005730002704462667
+      },
+      {
+        "name": "compression",
+        "utilization": 0.9962794754166012,
+        "headroom": 0.0037205245833987766
+      },
+      {
+        "name": "structural_stress",
+        "utilization": 0.9962794754166012,
+        "headroom": 0.0037205245833987766
+      },
+      {
+        "name": "mass",
+        "utilization": 0.9950000000000083,
+        "headroom": 0.004999999999991678
+      },
+      {
+        "name": "former_buckling",
+        "utilization": 0.9945483307004408,
+        "headroom": 0.005451669299559203
+      },
+      {
+        "name": "conductor_strain",
+        "utilization": 0.49539158479101514,
+        "headroom": 0.5046084152089849
+      },
+      {
+        "name": "band_tension",
+        "utilization": 0.21010149713347392,
+        "headroom": 0.7898985028665261
+      },
+      {
+        "name": "virial_residual",
+        "utilization": 0.16059251542482889,
+        "headroom": 0.8394074845751711
+      },
+      {
+        "name": "diameter",
+        "utilization": 0.07892860291888243,
+        "headroom": 0.9210713970811175
+      },
+      {
+        "name": "field_energy_residual",
+        "utilization": 0.06880517602325886,
+        "headroom": 0.9311948239767411
+      }
+    ],
+    "equilibrium_residual": 0.0,
+    "waterfall": [
+      {
+        "name": "material_allowable",
+        "wh_kg": 183.03811057434245
+      },
+      {
+        "name": "tension_with_crushing",
+        "wh_kg": 137.24686588037844
+      },
+      {
+        "name": "installed_structure",
+        "wh_kg": 16.48113312099231
+      },
+      {
+        "name": "magnet_assembly",
+        "wh_kg": 7.16391802649761
+      }
+    ]
+  },
+  "tension_virial_j": 34717298.09649449,
+  "compression_virial_j": -8561625.006084235,
+  "crushing_ratio": 0.3336414598630961,
+  "force_balance_index": 0.29256013161280725,
+  "violation_score": 0.0,
+  "major_radial_force_n": 0.0,
+  "structures": [
+    {
+      "link": null,
+      "coil": null,
+      "kind": "sleeve",
+      "inner": 1.535463985917371,
+      "outer": 1.5577806002309882,
+      "z": 0.0,
+      "height": 0.44904410980774173,
+      "mass": 430.43117180614865,
+      "stress_pa": 0.0
+    }
+  ],
+  "force_samples": [
+    {
+      "coil": 0,
+      "position": [
+        1.5680079708729866,
+        0.0,
+        -0.21771835627042024
+      ],
+      "force": [
+        596429.3176652543,
+        0.0,
+        4614288.966433681
+      ],
+      "inward": true
+    },
+    {
+      "coil": 0,
+      "position": [
+        1.5680079708729866,
+        0.0,
+        -0.1905035617366177
+      ],
+      "force": [
+        629239.0446232846,
+        0.0,
+        3019940.864300413
+      ],
+      "inward": true
+    },
+    {
+      "coil": 0,
+      "position": [
+        1.5680079708729866,
+        0.0,
+        -0.16328876720281515
+      ],
+      "force": [
+        652445.2958759322,
+        0.0,
+        2237733.992437369
+      ],
+      "inward": true
+    },
+    {
+      "coil": 0,
+      "position": [
+        1.5680079708729866,
+        0.0,
+        -0.13607397266901264
+      ],
+      "force": [
+        670008.083761709,
+        0.0,
+        1703723.4748209785
+      ],
+      "inward": true
+    },
+    {
+      "coil": 0,
+      "position": [
+        1.5680079708729866,
+        0.0,
+        -0.10885917813521011
+      ],
+      "force": [
+        683381.3842148795,
+        0.0,
+        1282566.7511401945
+      ],
+      "inward": true
+    },
+    {
+      "coil": 0,
+      "position": [
+        1.5680079708729866,
+        0.0,
+        -0.08164438360140758
+      ],
+      "force": [
+        693288.6690739305,
+        0.0,
+        922783.5000896648
+      ],
+      "inward": true
+    },
+    {
+      "coil": 0,
+      "position": [
+        1.5680079708729866,
+        0.0,
+        -0.05442958906760506
+      ],
+      "force": [
+        700137.7904996048,
+        0.0,
+        598665.2966243424
+      ],
+      "inward": false
+    },
+    {
+      "coil": 0,
+      "position": [
+        1.5680079708729866,
+        0.0,
+        -0.027214794533802517
+      ],
+      "force": [
+        704164.7574660456,
+        0.0,
+        294730.74791627366
+      ],
+      "inward": false
+    },
+    {
+      "coil": 0,
+      "position": [
+        1.5680079708729866,
+        0.0,
+        0.0
+      ],
+      "force": [
+        705494.0695030356,
+        0.0,
+        -6.077556159780733e-10
+      ],
+      "inward": false
+    },
+    {
+      "coil": 0,
+      "position": [
+        1.5680079708729866,
+        0.0,
+        0.027214794533802517
+      ],
+      "force": [
+        704164.7574660454,
+        0.0,
+        -294730.74791627686
+      ],
+      "inward": false
+    },
+    {
+      "coil": 0,
+      "position": [
+        1.5680079708729866,
+        0.0,
+        0.05442958906760506
+      ],
+      "force": [
+        700137.7904996048,
+        0.0,
+        -598665.2966243468
+      ],
+      "inward": false
+    },
+    {
+      "coil": 0,
+      "position": [
+        1.5680079708729866,
+        0.0,
+        0.0816443836014076
+      ],
+      "force": [
+        693288.6690739305,
+        0.0,
+        -922783.5000896632
+      ],
+      "inward": true
+    },
+    {
+      "coil": 0,
+      "position": [
+        1.5680079708729866,
+        0.0,
+        0.10885917813521015
+      ],
+      "force": [
+        683381.3842148796,
+        0.0,
+        -1282566.7511401898
+      ],
+      "inward": true
+    },
+    {
+      "coil": 0,
+      "position": [
+        1.5680079708729866,
+        0.0,
+        0.13607397266901264
+      ],
+      "force": [
+        670008.0837617092,
+        0.0,
+        -1703723.4748209817
+      ],
+      "inward": true
+    },
+    {
+      "coil": 0,
+      "position": [
+        1.5680079708729866,
+        0.0,
+        0.16328876720281518
+      ],
+      "force": [
+        652445.2958759322,
+        0.0,
+        -2237733.9924373683
+      ],
+      "inward": true
+    },
+    {
+      "coil": 0,
+      "position": [
+        1.5680079708729866,
+        0.0,
+        0.19050356173661773
+      ],
+      "force": [
+        629239.0446232846,
+        0.0,
+        -3019940.8643004107
+      ],
+      "inward": true
+    },
+    {
+      "coil": 0,
+      "position": [
+        1.5680079708729866,
+        0.0,
+        0.21771835627042027
+      ],
+      "force": [
+        596429.3176652545,
+        0.0,
+        -4614288.966433681
+      ],
+      "inward": true
+    }
+  ],
+  "paths": [],
+  "energy_j": 25661154.370914653,
+  "energy_kwh": 7.128098436365182,
+  "wh_kg": 7.16391802649761,
+  "kwh_m3": 2.027710682853137,
+  "structural_wh_kg": 16.48113312099231,
+  "mass_kg": 995.0000000000083,
+  "mass": {
+    "conductor": 524.4927701830978,
+    "winding_matrix": 38.00672247703608,
+    "reinforcement": 2.069335533725686,
+    "supports": 430.43117180614865,
+    "auxiliary": 0.0
+  },
+  "peak_t": 5.7604733568775135,
+  "stray_mt": 0.1097880118705974,
+  "tensile_pa": 191052294.72670564,
+  "compressive_pa": 166046579.2361002,
+  "strain": 0.0024769579239550758,
+  "current_margin": 0.00005730002704462667,
+  "k": null,
+  "virial_index": 0.4655611076988745,
+  "virial_j": 26155673.090410255,
+  "virial_residual": 0.019271101850979466,
+  "field_energy_j": 25484592.34656957,
+  "field_residual": 0.006880517602325886,
+  "diameter": 3.157144116755297,
+  "height": 0.44904410980774173,
+  "matrix": [
+    [
+      5.495403337199194
+    ]
+  ],
+  "packs": [
+    {
+      "bend_radius": 0.0,
+      "band": 0.00033671686266343855,
+      "former": 0.022316614313617054,
+      "prestress_mpa": 20.0239480060384,
+      "reinforcement": {
+        "id": "aramid",
+        "name": "Aramid fiber composite",
+        "density": 1380.0,
+        "tensile": 1364000000.0,
+        "compressive": 180000000.0,
+        "young": 69000000000.0,
+        "transverseYoung": 4350000000.0,
+        "transverseTensile": 4800000.0,
+        "transverseCompressive": 64000000.0,
+        "shear": 23900000.0,
+        "poisson": 0.39,
+        "strainLimit": 0.008,
+        "alpha": -2e-6,
+        "temperature": 0.0,
+        "tc": 0.0,
+        "bc2": 0.0,
+        "je0": 0.0,
+        "b0": 0.0,
+        "anisotropy": 0.0,
+        "referenceTemperature": 0.0,
+        "curve": null,
+        "note": "Unidirectional laminate. The mechanical data use the lower measured values in a small room-temperature coupon series. Allowable strain, density and expansion are assumptions.",
+        "provenance": {
+          "alpha": "assumption",
+          "compressive": "kevlar",
+          "density": "assumption",
+          "poisson": "kevlar",
+          "shear": "kevlar",
+          "strainLimit": "assumption",
+          "tensile": "kevlar",
+          "transverseCompressive": "kevlar",
+          "transverseTensile": "kevlar",
+          "transverseYoung": "kevlar",
+          "young": "kevlar"
+        },
+        "source": "IIT Research Institute · Kevlar 49/ERLA 4617"
+      },
+      "support": {
+        "id": "titanium",
+        "name": "Titanium alloy",
+        "density": 4420.0,
+        "tensile": 828000000.0,
+        "compressive": 828000000.0,
+        "young": 107000000000.0,
+        "transverseYoung": 107000000000.0,
+        "transverseTensile": 828000000.0,
+        "transverseCompressive": 828000000.0,
+        "shear": 478000000.0,
+        "poisson": 0.31,
+        "strainLimit": 0.005,
+        "alpha": 9e-6,
+        "temperature": 0.0,
+        "tc": 0.0,
+        "bc2": 0.0,
+        "je0": 0.0,
+        "b0": 0.0,
+        "anisotropy": 0.0,
+        "referenceTemperature": 0.0,
+        "curve": null,
+        "note": "Annealed grade 5 sheet/plate. The baseline uses room-temperature minimum 0.2% proof stress and the lower end of the published elastic-modulus range.",
+        "provenance": {
+          "alpha": "ti64",
+          "compressive": "assumption",
+          "density": "ti64",
+          "poisson": "ti64",
+          "shear": "assumption",
+          "strainLimit": "assumption",
+          "tensile": "ti64",
+          "transverseCompressive": "assumption",
+          "transverseTensile": "assumption",
+          "transverseYoung": "assumption",
+          "young": "ti64"
+        },
+        "source": "TIMET · Ti-6Al-4V"
+      },
+      "helix": null,
+      "center": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "radius": 1.5577806002309882,
+      "build": 0.02045474128399696,
+      "height": 0.44904410980774173,
+      "turns": 1000,
+      "current": 3055.999690390684
+    }
+  ],
+  "loads": [
+    {
+      "fiber_stress_pa": 191052294.72670564,
+      "equilibrium_residual": 0.0,
+      "outward_n": 22141021.437005628,
+      "inward_n": 0.0,
+      "axial_n": -5.587935447692871e-9,
+      "axial_tension_n": 5.587935447692871e-9,
+      "axial_compression_n": 26769610.071278054,
+      "buckling_utilization": 0.9945483307004408,
+      "compression_utilization": 0.9962794754166012,
+      "force_balance_index": 0.29256013161280725,
+      "axial_section_n": 26769610.071278054,
+      "circumferential_n": 0.0,
+      "tensile_pa": 191052294.72670564,
+      "compressive_pa": 166046579.2361002,
+      "strain": 0.0024769579239550758,
+      "peak_t": 5.7604733568775135,
+      "utilization": 0.9962794754166012,
+      "net_force_n": [
+        0.0,
+        0.0,
+        -5.587935447692871e-9
+      ],
+      "torque_nm": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "mesh_cells": 33,
+  "feasible": true,
+  "mechanical_supported": true,
+  "violations": [],
+  "level": 7
+}

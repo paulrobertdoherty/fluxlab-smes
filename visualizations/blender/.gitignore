@@ -1,0 +1,8 @@
+__pycache__/
+logs/
+*.blend[1-9]
+cache/trace
+renders/frames/
+renders/preview/
+renders/proofs/
+renders/qa/

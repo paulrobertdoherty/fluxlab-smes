@@ -1,0 +1,93 @@
+FluxLab SMES Campaign: Has the Process Hit the Highest Possible Energy Density?
+================================================================================
+
+Summary
+-------
+No — it is very close to the ceiling for a single axisymmetric solenoid
+(freeform) inside FluxLab's current model, but it almost certainly has NOT hit
+the highest achievable Wh/kg for contour_toroid (and 3D force-balanced shapes)
+even inside the exact same unmodified solver.
+
+
+1. Single-Coil Freeform (10.47 Wh/kg bonded / 10.10 Wh/kg decoupled): Near its local ceiling
+------------------------------------------------------------------------------------------
+- Pinned against hard bounds & constraints:
+  Both 01_champion_overall_decoupled.json and 02_champion_overall_bonded.json
+  are already sitting on the solver's hard upper radius bound (radius <= 10.0 m
+  in src/model.rs), with compression, former_buckling, and critical_current
+  simultaneously at 98–100% utilization.
+
+- Hard structural ceiling around ~14–15 Wh/kg:
+  Even if conductor and epoxy mass dropped to zero, the installed structure of
+  02_champion_overall_bonded.json alone is 14.72 Wh/kg (14.11 Wh/kg decoupled).
+
+- Why it hits a wall there:
+  In src/mechanics.rs, a solenoid's axial self-crushing load goes into a thick
+  inner former (42.6 cm of carbon in 02_, making up most of its 71% structural
+  mass). Because the catalog models unidirectional hoop-wound carbon with
+  transverseYoung = 12 GPa and transverseCompressive = 150 MPa (over 11x weaker
+  axially than in hoop) plus a 0.25 shell-buckling knockdown factor, axial
+  crushing consumes ~94% of the structural budget.
+
+- Verdict:
+  Further freeform tuning (e.g., prestress or graded multi-coil stacks) might
+  add marginal gains, not a breakthrough.
+
+
+2. Contour Toroid (6.50 Wh/kg published): Clearly NOT converged — strong headroom left
+--------------------------------------------------------------------------------------
+- Already 52% better structurally than the freeform winner:
+  06_best_contour_toroid.json achieves 22.30 Wh/kg on structural mass (vs.
+  14.72 Wh/kg for 02_), and reaches virial K = 0.0694 (vs. 0.0458).
+
+- Severely under-searched:
+  Because each 3D contour_toroid evaluation takes ~15 seconds, it only received
+  48 refinement trials (24 + 24), never varied conductor fill (left at 0.72, so
+  heavy NbTi is 66.1% of its total mass), and left variable-pitch modulation
+  untouched (alpha = [0, 0, 0]).
+
+- Direct verification of remaining headroom:
+  Just changing two numbers on 06_best_contour_toroid.json (fill = 0.125,
+  current * 0.85, with zero shape, contour, or pitch optimization) immediately
+  jumped it from:
+    6.498 Wh/kg -> 9.390 Wh/kg
+    (feasible = true, zero violations, 9.33 T, structural_wh_kg = 19.92, Ic = 95.8%)
+
+- Verdict:
+  With actual optimization of fill, build/height, Fourier contour harmonics
+  (a, c), and variable-pitch harmonics (alpha) to lower its 53.5% crushing tax
+  in truss_membrane_lp, contour_toroid has a realistic path to beating the
+  10.47 Wh/kg freeform leader — plausibly into the ~12–20+ Wh/kg range inside
+  the current unmodified solver.
+
+
+3. Model Ceilings vs. Real-World Physics
+----------------------------------------
+Even at 10.47 Wh/kg (or ~15–20 Wh/kg in a polished contour_toroid), designs are
+still at only 3–6% of carbon fiber's 321.3 Wh/kg theoretical virial limit
+because of specific modeling boundaries — and real-world engineering pulls in
+both directions:
+
+Factors artificially capping Wh/kg in FluxLab:
+  1. REBCO's 8 T measured-curve cutoff (Je = 0 above 8 T in the solver), whereas
+     real REBCO operates strongly at 15–25+ T and would drastically shrink
+     conductor mass in high-field designs.
+  2. Hoop-only carbon former properties (12 GPa / 150 MPa axially) instead of
+     cross-ply/axially reinforced composite formers.
+  3. Hard geometry caps (freeform radius <= 10 m; diameter <= 40 m envelope;
+     1500 kg/m^3 epoxy filling (1 - fill), which is 17.5% of total mass in 02_).
+
+Factors making 10.47 Wh/kg optimistic for a full system:
+  1. Zero auxiliary mass (no cryostat, cryocooler, quench protection, busbars,
+     or power conversion).
+  2. 10.7% homogenized conductor fill in the utility leaders (01_, 02_), where
+     local load transfer, cooling channels, and quench stability would need
+     detailed mechanical and thermal validation.
+
+
+Bottom Line
+-----------
+If you want to know whether the current solver can go higher without changing
+any physics code, contour_toroid (with low-fill + variable-pitch alpha +
+contour optimization) is the clear untapped winner — a single two-parameter
+tweak already jumped it from 6.50 -> 9.39 Wh/kg.

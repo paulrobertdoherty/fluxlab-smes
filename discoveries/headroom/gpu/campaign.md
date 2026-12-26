@@ -55,7 +55,7 @@ Each coordinate stays within two steps of the unmodified reference. Initial vari
 
 1. Screen levels 7–10 for each shape, stopping early on a model error. Use the [existing screening rule](../independent_supports/search.py) of at most 99.65 MPa bearing, less than 0.948 estimated fill and at most 40 m diameter. Shortlist by the sum of worst pack mass and worst combined beam and attachment mass. This estimate excludes the global truss.
 2. Set current to 1.0001 times the level-7 estimate rounded to 0.001 A. Add 0.0006 to the maximum estimated fill and round upward to 0.001. Freeze both across meshes. Run an integrated level-10 field and truss solve on each shortlisted design. Only feasible results inform the provisional Wh/kg ranking.
-3. Select the top F passing designs across generations by provisional Wh/kg. Independently solve each on CPU at levels 7–10. All four must pass the [matched-energy and mechanical checks](../../../CODEX_MOBILE_HANDOFF.md#first-experiment), including 36,674.233 kWh ±0.02%, 40 m maximum diameter, 15% minimum current margin, 100 MPa bearing and solver residual limits. Rank survivors by CPU level-10 Wh/kg. Each mesh resizes support members, so these results still require a fixed-structure study.
+3. Select the top F passing designs across generations by provisional Wh/kg. Independently solve each on CPU at levels 7–10. All four must pass the [matched-energy and mechanical checks](../optimality/campaign/DOMAIN.md), including 36,674.233 kWh ±0.02%, 40 m maximum diameter, 15% minimum current margin, 100 MPa bearing and solver residual limits. Rank survivors by CPU level-10 Wh/kg. Each mesh resizes support members, so these results still require a fixed-structure study.
 
 ## Read the outputs
 

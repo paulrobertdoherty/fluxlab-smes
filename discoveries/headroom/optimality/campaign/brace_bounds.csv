@@ -1,0 +1,3 @@
+frame,pins,directions,pair_tests,bare_kg,allowed_extra_kg,titanium_kg_floor,titanium_mWh_kg_upper,unilateral_kg_floor,unilateral_mWh_kg_upper,either_kg_floor,either_mWh_kg_upper
+round,4096,52,32888,1703197.9446,130661,150460,19787,69738,20688,34869,21103
+32,4096,82,66032,1807831.5442,25663,86686,19356,40178,19843,20089,20061

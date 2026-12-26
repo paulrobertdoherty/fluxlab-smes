@@ -1,0 +1,5 @@
+name,k,cells,bearing_exclusions,max_depth,upper_Wh_kg,min_excluded_MPa,excluded_all
+four_rings,4,32,27,11,19.591701,100.020734,0
+four_rings,6,19,19,8,,100.358311,1
+four_rings,8,17,17,7,,100.528650,1
+A4_311,6,35,15,10,19.706519,100.085936,0

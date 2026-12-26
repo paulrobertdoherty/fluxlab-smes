@@ -2,7 +2,7 @@
 
 Fluxlab is an interactive theoretical research workbench for superconducting magnetic energy storage. It searches a bounded, reproducible design space for the highest stored magnetic energy per kilogram of modeled magnet assembly.
 
-To continue the toroidal magnet studies, start with the [mobile Codex handoff](CODEX_MOBILE_HANDOFF.md) and the [progress graph](discoveries/headroom/progress/progress.png).
+The [magnet optimization study](discoveries/headroom/optimality/campaign/README.md) records the latest design comparisons, verification steps and open questions. See the [progress graph](discoveries/headroom/progress/progress.png) for earlier milestones.
 
 ## Run the application
 

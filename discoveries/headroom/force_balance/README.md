@@ -50,7 +50,7 @@ The [sweep](run.py) changes one [Fourier coefficient](../../../src/shapes.rs) at
 
 The [full solves](evaluations.csv) recompute fields and loads with the [independent-support runner](../independent_supports/README.md). C/E is `−compression_virial_j / energy_j`. The [analysis script](results.py) verifies C/E from individual members. It groups local links by endpoint because the solver omits zero-force links (one each in three runs). It checks the reconstructed forces against solver samples, bundle resultants and force balance indices.
 
-Run from the repository root with the [build prerequisites](../../../CODEX_MOBILE_HANDOFF.md#start-from-a-clean-checkout). I used FluxLab at `0824dc0`, Rust 1.91.1 and Debian CLP 1.17.10 with 32-bit indices.
+Run from the repository root with Rust 1.88+, Cargo, Python 3, g++, jq and COIN-OR CLP with 32-bit indices (`libClp.so.1`). Use the default Cargo target directory. I used FluxLab at `0824dc0`, Rust 1.91.1 and Debian CLP 1.17.10 with 32-bit indices.
 
 ```sh
 cargo build --locked --release --lib --jobs 1

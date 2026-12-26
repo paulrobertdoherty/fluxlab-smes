@@ -1,0 +1,260 @@
+{
+  "01_hero_champion_480.blend": {
+    "objects": 185,
+    "samples": 192,
+    "device": "GPU",
+    "dimensions": [
+      3840,
+      2160
+    ],
+    "truss": {
+      "Carbon_Winding_Beams": {
+        "members": 480,
+        "retained_kg": 233950.05551861777
+      },
+      "Carbon_Tension_Ties": {
+        "members": 7512,
+        "retained_kg": 224082.71917112704
+      },
+      "Titanium_Compression_Struts": {
+        "members": 12926,
+        "retained_kg": 429184.90419618564
+      }
+    },
+    "flux": [
+      [
+        "Field line 01",
+        4.774757385253906,
+        8.08841323852539
+      ],
+      [
+        "Field line 03",
+        4.367657661437988,
+        8.58803653717041
+      ],
+      [
+        "Field line 06",
+        4.343039512634277,
+        8.695011138916016
+      ],
+      [
+        "Field line 08",
+        4.283404350280762,
+        8.72134017944336
+      ],
+      [
+        "Field line 12",
+        4.776655673980713,
+        8.67269515991211
+      ],
+      [
+        "Field line 14",
+        4.768673419952393,
+        8.162135124206543
+      ],
+      [
+        "Field line 17",
+        4.923748016357422,
+        8.39356517791748
+      ],
+      [
+        "Field line 19",
+        4.503086090087891,
+        8.544946670532227
+      ],
+      [
+        "Field line 21",
+        4.217337608337402,
+        8.851555824279785
+      ],
+      [
+        "Field line 23",
+        3.9311728477478027,
+        8.987654685974121
+      ],
+      [
+        "Field line 25",
+        3.4387295246124268,
+        8.864718437194824
+      ],
+      [
+        "Field line 26",
+        1.9832432270050049,
+        6.746129035949707
+      ],
+      [
+        "Field line 27",
+        3.3037359714508057,
+        8.767624855041504
+      ],
+      [
+        "Field line 28",
+        1.9887150526046753,
+        6.814112663269043
+      ],
+      [
+        "Field line 29",
+        1.870030164718628,
+        6.585910320281982
+      ],
+      [
+        "Field line 30",
+        2.748199701309204,
+        7.724457740783691
+      ],
+      [
+        "Field line 32",
+        2.157820701599121,
+        6.9179768562316895
+      ],
+      [
+        "Field line 35",
+        2.1890039443969727,
+        7.280498504638672
+      ]
+    ]
+  },
+  "02_cutaway_anatomy_macro.blend": {
+    "objects": 46,
+    "samples": 192,
+    "device": "GPU",
+    "dimensions": [
+      3840,
+      2160
+    ],
+    "truss": {
+      "Carbon_Winding_Beams": {
+        "members": 4,
+        "retained_kg": 2029.8058181546671
+      },
+      "Carbon_Tension_Ties": {
+        "members": 89,
+        "retained_kg": 782.8409214769013
+      },
+      "Titanium_Compression_Struts": {
+        "members": 134,
+        "retained_kg": 4576.17721372713
+      }
+    },
+    "flux": []
+  },
+  "03_virial_stress_paradigm_shift.blend": {
+    "objects": 55,
+    "samples": 192,
+    "device": "GPU",
+    "dimensions": [
+      2560,
+      1440
+    ],
+    "truss": {
+      "Carbon_Winding_Beams": {
+        "members": 480,
+        "retained_kg": 233950.05551861777
+      },
+      "Carbon_Tension_Ties": {
+        "members": 7512,
+        "retained_kg": 224082.71917112704
+      },
+      "Titanium_Compression_Struts": {
+        "members": 12926,
+        "retained_kg": 429184.90419618564
+      }
+    },
+    "flux": []
+  },
+  "04_architecture_zoo_gallery.blend": {
+    "objects": 328,
+    "samples": 192,
+    "device": "GPU",
+    "dimensions": [
+      2560,
+      1440
+    ],
+    "truss": {
+      "Carbon_Winding_Beams": {
+        "members": 12,
+        "retained_kg": 1016.277003696398
+      },
+      "Carbon_Tension_Ties": {
+        "members": 162,
+        "retained_kg": 72.63920051755655
+      },
+      "Titanium_Compression_Struts": {
+        "members": 206,
+        "retained_kg": 1785.9741791428733
+      },
+      "Carbon_Winding_Beams.001": {
+        "members": 216,
+        "retained_kg": 208622.42008928748
+      },
+      "Carbon_Tension_Ties.001": {
+        "members": 3585,
+        "retained_kg": 103268.78853396587
+      },
+      "Titanium_Compression_Struts.001": {
+        "members": 5403,
+        "retained_kg": 358880.5867722022
+      },
+      "Carbon_Winding_Beams.002": {
+        "members": 480,
+        "retained_kg": 233950.05551861777
+      },
+      "Carbon_Tension_Ties.002": {
+        "members": 7512,
+        "retained_kg": 224082.71917112704
+      },
+      "Titanium_Compression_Struts.002": {
+        "members": 12926,
+        "retained_kg": 429184.90419618564
+      }
+    },
+    "flux": []
+  },
+  "05_480_vs_512_cochampions.blend": {
+    "objects": 32,
+    "samples": 192,
+    "device": "GPU",
+    "dimensions": [
+      2560,
+      1440
+    ],
+    "truss": {
+      "Carbon_Winding_Beams": {
+        "members": 480,
+        "retained_kg": 233950.05551861777
+      },
+      "Carbon_Tension_Ties": {
+        "members": 7512,
+        "retained_kg": 224082.71917112704
+      },
+      "Titanium_Compression_Struts": {
+        "members": 12926,
+        "retained_kg": 429184.90419618564
+      },
+      "Carbon_Winding_Beams.001": {
+        "members": 512,
+        "retained_kg": 300210.3472969865
+      },
+      "Carbon_Tension_Ties.001": {
+        "members": 10706,
+        "retained_kg": 232966.50276395667
+      },
+      "Titanium_Compression_Struts.001": {
+        "members": 15731,
+        "retained_kg": 533075.8730017955
+      }
+    },
+    "flux": []
+  },
+  "06_milestone_evolution_sculpture.blend": {
+    "objects": 54,
+    "samples": 192,
+    "device": "GPU",
+    "dimensions": [
+      2560,
+      1440
+    ],
+    "truss": {},
+    "flux": []
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "codec_name": "h264",
+  "width": 1920,
+  "height": 1080,
+  "pix_fmt": "yuv420p",
+  "r_frame_rate": "24/1",
+  "duration": "25.500000",
+  "nb_read_frames": "612",
+  "mean_luma_range": [
+    15.28,
+    61.44
+  ],
+  "blank_frames": 0,
+  "closing_card_seconds": 5.25,
+  "fully_visible_seconds": 4.375
+}
