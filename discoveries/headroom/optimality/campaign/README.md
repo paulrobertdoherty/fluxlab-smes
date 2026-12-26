@@ -1,6 +1,6 @@
 # FluxLab optimality checkpoint
 
-Paused at the user's request on 2026-12-24 Pacific time. All campaign processes stopped. Original revision 9767fa78ff2056ded973283b2684d145ac3fee04. The production solver is unchanged. This study uses an isolated driver. [DOMAIN.md](DOMAIN.md) records the comparison, exclusions, limits and 0.05 Wh/kg gap goal. [111 integrated solver evaluations](evaluations.csv) have [replay requests](requests.json) for 35 configurations. The 71 eligible rows are individual mesh passes, including controls and repeated hardware. Failed solves and out-of-band runs remain in the table. Analytical and interval results are separate.
+The first study paused on 2026-12-24. The continuation began on 2026-12-26. Original revision 9767fa78ff2056ded973283b2684d145ac3fee04. The production solver is unchanged. This study uses an isolated driver. [DOMAIN.md](DOMAIN.md) records the comparison, exclusions, limits and 0.05 Wh/kg gap goal. [111 integrated solver evaluations](evaluations.csv) have [replay requests](requests.json) for 35 configurations. The 71 eligible rows are individual mesh passes, including controls and repeated hardware. Failed solves and out-of-band runs remain in the table. Analytical and interval results are separate.
 
 **20 Wh/kg remains open in the reference O1 model.** Unlinked coaxial windings beat the two control examples on some numerical meshes. There is no verified win over the entire toroidal family or a demonstrated 20 Wh/kg machine.
 
@@ -11,10 +11,12 @@ Paused at the user's request on 2026-12-24 Pacific time. All campaign processes 
 | roundA3_086 | 18.5364 | Highest eligible O1 row, 640 segments. The 320-segment run scored 15.8590. Both runs resize the truss. |
 | four_ringsO1 | 17.9707 / 18.4368 | Same four unlinked rings, 256 / 512 segments. The finer LP used the extended iteration cap. |
 | matched_half / matched_scaled | 17.4635 / 18.0058 | Same four-ring winding, 112 stations, 224 / 448 segments. Mean interval 1.083 m versus 1.053 / 1.142 for the controls. |
-| [Native axial shells](NATIVE.md) | ≥4.367886 | Verified fixed eleven-pack assembly over levels 7–10. A four-pack case gives ≥6.385950 over 9–10 only. |
-| [O2a direct-cell model](CERTIFICATE.md) | 21.5702946520–21.5702954766 | Attained optimum in one fixed two-by-two-cell geometry. At four-by-four cells its ceiling drops below 19.592. |
-| [O2b projected frame](WIDE.md) | 20.2839–20.2881 | Same support sizes on five transverse grids. Fails the additional [loaded stability test](STABILITY.md). |
-| O2c prestressed braces | 20.0104–20.0146 | Static balance and member checks only. Independent full-frame tangent check pending. |
+
+The [native axial shells](NATIVE.md) have a fixed eleven-pack lower bound of 4.367886 Wh/kg over levels 7–10. A four-pack case gives ≥6.385950 over 9–10 only.
+
+### Direct frames
+
+[O2a](CERTIFICATE.md) attains 21.5702946520–21.5702954766 Wh/kg within a fixed two-by-two-cell geometry. Its four-by-four ceiling falls below 19.592. [O2b](WIDE.md) holds the same hardware on five grids at 20.2839–20.2881 but fails [loaded stability](STABILITY.md). [O2c](BRACED.md) also fails, with a negative stiffness mode at all five resolutions, slack ties and conflicting cable routes.
 
 [Bounds](BOUNDS.md) cap the control geometries at 18.834 and 18.692 with common installed hardware, adjustable drive and fill, fixed pickup rays and the stated load boxes. [Attainment](ATTAINMENT.md) is open for O1. The coarse covering bounds U are 3,125 Wh/kg for the toroidal union and 13,888.889 for all declared O1 families. With the conservative four-level lower bound the latter gap is at most 13,884.522 Wh/kg. The stronger transitive-bore shell bound is 205.253. No verified T lower bound is claimed. Other shapes and support laws outside the boxes have no covering bound here. The precise O2a gap is only 0.0000008245 within that slice. The Lean check covers the conditional compact maximum theorem.
 
@@ -26,13 +28,9 @@ Paused at the user's request on 2026-12-24 Pacific time. All campaign processes 
 
 [O3](relax.py) used 1,200 trials of azimuthal current and support fractions on an annulus of width 0.97 m around 19.31 m, eight 0.675 m layers and two radial cells. Closed azimuthal currents have zero divergence and no normal boundary flux. Softened magnetostatics, critical current, material volume, pressure and balanced free bars are enforced in the screen. Its [lightest layout](relaxed.json) was 580.447 t. It omits beams and uses local fill, so there is no inference about bounds. [Block reconstruction](reconstruction.csv) initially failed bearing near 166 MPa. A blended grade with restored finite packs and O1 supports scored 14.550 and 16.617 on two resized runs.
 
-## Next check and exact stop state
+## Continuing work
 
-[braced.json](braced.json) adds 60,416 carbon ties in 152 symmetry groups at 1 MPa initial tension to the unchanged wide design. [braced.py](braced.py) balances the changed loads and checks member limits. The [five static enclosures](braced_certificate.json) charge 24,708.936 kg for ties and 1,832,540.480 kg total. The least spare mass is 953.108 kg. Initial tension changes the assumptions of the unloaded-brace exclusion. [brace_fit.py](brace_fit.py) is a numerical candidate generator. No certification of global stability is claimed.
-
-**Resume first with the braced tangent test.** Use the saved signed lower forces and EA values in comparison_N_EA. Add the tie stiffness from every orbit. Check all angular harmonics 0–64, both midplane parities and remove the three translations. Verify positive definiteness with outward arithmetic. Confirm achievable initial tension, compatibility, joint mass, crossings and winding-to-frame transfer. A tie can span 39.78 m. No conductor routing or hardware safety claim follows from the static checks.
-
-The interrupted jobs were wrap_refine.py and two order.py replays. [Partial toroid results](wrap_partial.csv) include W066, W060 and W067 as energy-matched screens only. No ranking credit. The order study reverses parameter and current together to test support selection on the same physical winding. Its integrated results are pending. No periodic jobs or commits were created.
+The [braced audit](BRACED.md) closes the previous stop point. The current work tests staggered trusses sharing beam endpoints and resumes the interrupted reference runs below.
 
 ## Local reproduction
 

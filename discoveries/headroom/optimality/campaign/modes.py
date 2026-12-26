@@ -73,7 +73,7 @@ def braces(c,mirrors):
                     if key not in c['installed']:yield key,family
 
 
-def matrix(c,mirrors=False):
+def matrix(c,mirrors=False,quotient=True):
     n,t,m=len(c['r']),len(c['z']),c['m']
     d=3*n*t
     step=tau/m
@@ -112,7 +112,8 @@ def matrix(c,mirrors=False):
             translation=np.tile([0.,0.,1.] if not k else [1.,1j,0.],n*t)
             assert np.max(np.abs(B@translation))<1.e-3
             axis=2 if not k else 0
-            B=np.delete(np.delete(B,axis,axis=1),axis,axis=2)
+            if quotient:
+                B=np.delete(np.delete(B,axis,axis=1),axis,axis=2)
         blocks.append(B/1e6)
     return families,blocks,cost
 

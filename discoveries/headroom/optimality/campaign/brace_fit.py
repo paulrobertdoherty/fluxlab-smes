@@ -36,7 +36,9 @@ class Bracing:
         self.l2 = (ri-rj)**2+2*ri*rj*(1-co)+dz*dz
         self.left = np.stack([ri-rj*co,-1j*rj*si,dz],axis=1)/self.l2[:,None]
         self.right = np.stack([rj-ri*co,1j*ri*si,-dz],axis=1)/self.l2[:,None]
-        self.base = matrix(c,False)[1]
+        # Split the complete matrix by parity *before* fixing translations.
+        # Deleting a row from P in the opposite parity changes its energy.
+        self.base = matrix(c,False,quotient=False)[1]
         self.A={}
         for k,b in enumerate(self.base):
             for sign in (-1,1):
@@ -48,7 +50,6 @@ class Bracing:
                     idx=2 if k==0 else 0
                     if (k==0 and sign==-1) or (k==1 and sign==1):
                         P=np.delete(P,idx,1)
-                    P=np.delete(P,idx,0)
                 B = P.T.conj()@b[0]@P
                 assert np.abs(B.imag).max()<1e-7
                 self.A[k,sign]=B.real.copy()
