@@ -1,8 +1,8 @@
 # FluxLab magnet optimization
 
-**The [five-ring O2d frame](WHEEL.md) exceeds 20 Wh/kg in a decoupled, loaded pin-frame model.** The [fixed design](wheel_fine.json) delivers at least 21.118715 Wh/kg across k = 32, 48, 64, 96 and 128 at 1,736.450 tonnes. The [interval check](wheel_fine_certificate.json) includes the nonlinear displacement solution, positive tension and [all loaded tangent blocks](wheel_fine_modes.csv). Finite strut ends conflict at shared vertices. The 149 mm radial motion needs a physical decoupling mechanism, and the unloaded frame needs stabilization. No buildable assembly has been established.
+**The [graded five-ring frame](FORK.md) exceeds 20 Wh/kg in the decoupled O2d model.** The [fixed design](wheel_fork.json) delivers at least **20.78058 Wh/kg** at 1,764.732 tonnes across k = 32, 48, 64, 96 and 128. Its [interval certificate](wheel_fork_certificate.json) includes a nonlinear displacement solution, positive tension and [all loaded tangent blocks](wheel_fork_modes.csv). The split struts clear each other with 28.933 tonnes of crossheads included. The lowest energy leaves 68.876 tonnes at 20 Wh/kg. See [mass, margins, scope and reproduction](FORK.md#reproduce).
 
-Use the [reproduction commands](WHEEL.md#reproduce-the-check) for the full verification.
+The [earlier uniform design](WHEEL.md) scores 21.118715 Wh/kg but has overlapping strut ends. The new design still needs a physical means of accommodating 151 mm of radial motion, engineered joints and stabilization during handling. [A strand length calculation](FORK.md#conductor-motion) shows why direct bonding fails and how much space a possible take-up path needs. Neither design establishes a buildable assembly.
 
 
 The first study paused on 2026-12-24. The continuation began on 2026-12-26. Original revision 9767fa78ff2056ded973283b2684d145ac3fee04. The production solver is unchanged. This study uses an isolated driver. [DOMAIN.md](DOMAIN.md) records the comparison, exclusions, limits and 0.05 Wh/kg gap goal. [114 integrated solver evaluations](evaluations.csv) have [replay requests](requests.json) for 36 configurations. The 74 eligible rows are individual mesh passes, including controls and repeated hardware. Failed solves and out-of-band runs remain in the table. Analytical and interval results are separate.
@@ -37,7 +37,7 @@ The [native axial shells](NATIVE.md) have a fixed eleven-pack lower bound of 4.3
 
 ## Continuing work
 
-The [braced audit](BRACED.md) closes the previous stop point. The shared-hub trial passes the loaded tests. The next check separates struts sharing a pin and charges for the crossheads. The reference replays below have resumed.
+The [braced audit](BRACED.md) closes the previous stop point. The [shared-hub fork](FORK.md) passes the loaded tests. The reference replays below have resumed.
 
 ## Local reproduction
 
