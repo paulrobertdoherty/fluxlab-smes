@@ -1,0 +1,4 @@
+name,level,cut_floor_kg,fixed_upper_mWh_kg,fill_floor_ppm,drive_fill_upper_mWh_kg,graph_floor_kg,graph_fixed_upper_mWh_kg,graph_drive_fill_upper_mWh_kg,all_necessary_saving_kg,graph_necessary_saving_kg
+four_rings-rev_x1,10,491822,20415,98143,20421,491814,20415,20421,0,0
+four_rings-rev_x2,10,486835,19060,98128,19064,497878,18952,18955,90438,101482
+four_rings-rev_x4,10,478209,19097,98087,19101,,,,86738,

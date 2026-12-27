@@ -61,7 +61,8 @@ def em_price(s, m, fill=None):
     )
 
 
-def schedule(s, m, hub, share, gain=1.012, bias=None, all_modes=False, split=False):
+def schedule(s, m, hub, share, gain=1.012, bias=None, all_modes=False, split=False,
+             rim_scale=1.0):
     r, z, w, h, force = [s[k] for k in ("r", "z", "w", "h", "force")]
     n = len(r)
     rate = distribute(r, z, m, force, hub, bias)
@@ -86,7 +87,8 @@ def schedule(s, m, hub, share, gain=1.012, bias=None, all_modes=False, split=Fal
         # paired half-area columns. Each passes Euler independently.
         L = stagger(r, z, m)[-1]
         at = np.maximum(at, np.sqrt(8 * (-C) * 1.5 * L**2 / (pi * ET)))
-    ah *= gain
+    # A small change in free rim radii changes spoke stiffness strongly.
+    ah *= gain * rim_scale
     at *= gain
     radius, levels = unloaded(r, z, m, balance, ah, at)
     hub0 = hub / (1 + ST / (EC * gain))

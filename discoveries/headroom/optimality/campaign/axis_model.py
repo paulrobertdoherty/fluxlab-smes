@@ -53,9 +53,17 @@ def case(n=5,w=.88,h=.7,gap=.15,r=None,grade=1.,middle=1.,st=None):
 
 
 def magnet(c,nr=2,nz=2):
-    r,z,w,h=c['r'],c['z'],c['w'],c['h']
-    p=grid(r,z,w,h,nr,nz)
-    core=.2235*(w/nr+h/nz)
+    if 'radii' in c:
+        # Graded O1 screen. The driver averages squared source and receiver
+        # smoothing radii. This formula is specific to that model.
+        p=np.concatenate([grid(r,[z],w,h,nr,nz) for r,z,w,h in zip(
+            c['radii'],c['z'],c['widths'],c['heights'],strict=True)])
+        core=.2235*np.repeat(np.array(c['widths'])/nr+np.array(c['heights'])/nz,nr*nz)
+        core=np.sqrt((core[:,None]**2+core[None,:]**2)/2)
+    else:
+        r,z,w,h=c['r'],c['z'],c['w'],c['h']
+        p=grid(r,z,w,h,nr,nz)
+        core=.2235*(w/nr+h/nz)
     M,Br,Bz=coefficients(p,core)
     j=np.repeat(np.array(c['drives']),nr*nz)/(nr*nz)
     j*=sqrt(2*E0/(j@M@j))
