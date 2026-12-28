@@ -12,10 +12,14 @@
 #define HD inline
 #endif
 
+// This type is in the C entry point. An anonymous namespace gives it
+// internal linkage, which hides response from ctypes in the CUDA build.
+struct Pack { double r, z, w, h; };
+static_assert(sizeof(Pack) == 4 * sizeof(double));
+
 namespace {
 constexpr double pi = 3.14159265358979323846;
 constexpr int pairs = 3 * 5;  // bottom, intermediate and central receivers
-struct Pack { double r, z, w, h; };
 struct Sum { double mutual, radial, axial; };
 
 HD void accumulate(Sum &u, double r, double a, double dz, double core) {

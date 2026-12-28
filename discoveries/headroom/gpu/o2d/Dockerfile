@@ -26,5 +26,7 @@ ENV NVIDIA_DRIVER_CAPABILITIES=compute,utility OPENBLAS_NUM_THREADS=1 OMP_NUM_TH
 WORKDIR /fluxlab
 COPY --from=build /fluxlab/target/optimality/ target/optimality/
 COPY discoveries/headroom/ discoveries/headroom/
+# Resolve both exported functions before renting a device.
+RUN python3 -B -c 'import ctypes; lib = ctypes.CDLL("./target/optimality/circles_cuda.so"); lib.device_name; lib.response'
 RUN chmod -R a+rX /fluxlab && python3 -B discoveries/headroom/gpu/o2d/test_o2d.py
 CMD ["python3", "-B", "-u", "/fluxlab/discoveries/headroom/gpu/o2d/search.py", "--workers", "10"]
