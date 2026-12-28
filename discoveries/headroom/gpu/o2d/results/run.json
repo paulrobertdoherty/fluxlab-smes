@@ -1,0 +1,52 @@
+{
+  "revision": "9de268fd6fa203037b22de4285e85f36b334d21a",
+  "status": "succeeded",
+  "device": "CUDA NVIDIA H100 80GB HBM3 sm_90",
+  "workers": 10,
+  "image": "sha256:95dddf17f96184dd48210e68e508a2565a729fb593a6ed7744c7819af224e45d",
+  "billed_seconds": 142,
+  "billed_usd_micros": 132000,
+  "initial_linkage_failure_usd_micros": 56100,
+  "unique_vectors": 44588,
+  "evaluations": 44976,
+  "counts": [
+    {
+      "k": 32,
+      "counts": {
+        "ranked": 21024,
+        "unstable": 8177,
+        "window": 256,
+        "loads": 494,
+        "frame": 1
+      },
+      "unique_vectors": 29948
+    },
+    {
+      "k": 64,
+      "counts": {
+        "ranked": 7074,
+        "unstable": 3866,
+        "window": 4
+      },
+      "unique_vectors": 10944
+    },
+    {
+      "k": 128,
+      "counts": {
+        "ranked": 3151,
+        "unstable": 929
+      },
+      "unique_vectors": 4080
+    }
+  ],
+  "download_sha256": {
+    "proposals.csv.gz": "40d2b871dd1f169df9464b8ab113972b5c280fa7aa3f8b57d4bc31751eed5e8c",
+    "progress.csv": "acb69e22607e89950625906f0ebc4d4e67a92eb234090f086a84b9e1f1a46a35",
+    "search.json": "1e89314d93859854a414e34c2b5862383517af6a9ed49710f4ae8070781b8c4d",
+    "output.tar": "c92c13b39a82137d4e07cf35a028e122ca51762a8e87330c0d28d0003eb68bc9"
+  },
+  "published_sha256": {
+    "search.json": "8c190f41333e976325164c503a5580144c713885fd1f5eea16199aeb0af3362d",
+    "progress.csv": "acb69e22607e89950625906f0ebc4d4e67a92eb234090f086a84b9e1f1a46a35"
+  }
+}

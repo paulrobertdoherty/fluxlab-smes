@@ -1,5 +1,7 @@
 # Five-ring O2d frame with split struts
 
+The [H100 follow-up](../../gpu/o2d/H100.md) applies these checks to two designs above 21 Wh/kg. The 288-sector design below is the comparison baseline.
+
 **[wheel_fork.json](wheel_fork.json) delivers at least 20.78058 Wh/kg in the loaded, decoupled O2d model.** One 1,764.732 tonne assembly passes [five transverse resolutions](wheel_fork_certificate.json) including nonlinear compatibility and [1,450 interval stiffness tests](wheel_fork_modes.csv). It has **68.876 tonnes** of headroom at 20 Wh/kg and **24.154 tonnes** at 20.5 Wh/kg, using the lowest stored energy. This is a numerical design with interval bounds under [the study rules](DOMAIN.md). It does not establish that the magnet can be built or operated.
 
 The [earlier uniform stack](WHEEL.md) scored higher, but two solid struts would occupy much of the same space near each pin. Here the two directions pass on different radial tracks. The mass includes the fork crossheads. At all tested loads the exposed strut and spoke bodies are disjoint. The most important outstanding issue is how to transmit load while allowing about **151 mm of radial motion** without stretching the Nb₃Sn winding.

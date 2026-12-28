@@ -1,5 +1,7 @@
 # GPU-assisted winding search for FluxLab
 
+**Five-ring O2d.** The [split-strut search](o2d/H100.md) verified **21.14792 Wh/kg** and a second option at **21.01721 Wh/kg** with greater loaded stiffness and clearance. [Replay the fixed designs on CPU or run the O2d search](o2d/README.md). The instructions below cover the separate 512-station model.
+
 Use this study to test whether a GPU can search the [512-station winding](../force_balance/README.md) economically. It targets one NVIDIA H100 at a time. All files in this directory are independent of the application build.
 
 **Hardware status.** [H100 measurements and CPU verification](H100.md) cover the corrected screen, integrated solves and parallel truss throughput. The [original CPU validation](validation.md) documents the earlier serial FP64 screen. The host mirror and automated tests can run without a GPU or cloud account.
