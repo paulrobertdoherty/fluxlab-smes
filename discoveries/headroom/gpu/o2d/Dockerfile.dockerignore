@@ -1,0 +1,17 @@
+**
+!discoveries/headroom/gpu/o2d/build.sh
+!discoveries/headroom/gpu/o2d/circles.cu
+!discoveries/headroom/gpu/o2d/circles.py
+!discoveries/headroom/gpu/o2d/screen.py
+!discoveries/headroom/gpu/o2d/search.py
+!discoveries/headroom/gpu/o2d/test_o2d.py
+!discoveries/headroom/optimality/campaign/common.py
+!discoveries/headroom/optimality/campaign/axis_model.py
+!discoveries/headroom/optimality/campaign/wheel.py
+!discoveries/headroom/optimality/campaign/graded.py
+!discoveries/headroom/optimality/campaign/shared.py
+!discoveries/headroom/optimality/campaign/zigzag.py
+!discoveries/headroom/optimality/campaign/transverse.py
+!discoveries/headroom/optimality/campaign/sensitivity.py
+!discoveries/headroom/optimality/campaign/work_bound.py
+!discoveries/headroom/optimality/campaign/wheel_fork.json
