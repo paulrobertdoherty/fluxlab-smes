@@ -43,9 +43,9 @@ template<class F> int checked(F run) {
     return 1;
 }
 
+constexpr int warp = 32;
 #ifdef __CUDACC__
 constexpr int threads = 128;
-constexpr int warp = 32;
 
 void cuda_check(cudaError_t status) {
     if (status != cudaSuccess) throw std::runtime_error(cudaGetErrorString(status));
@@ -94,30 +94,50 @@ HD V source(const double *p, size_t j, size_t count) {
     return {p[j], p[count + j], p[2*count + j]};
 }
 
-HD void screen_point(int target, const double *geom, const double *sources,
-                     size_t count, double core2, double *out, double *energies,
-                     int lane, int stride) {
-    const size_t i = target / 3;
-    const int k = target % 3;
-    const V point = k == 2 ? vec(geom + 6*i) : source(sources, 2*i+k, count);
-    const V tangent = vec(geom + 6*i+3) * 0.5;
+struct ScreenSum {
     V field{};
     double energy = 0;
-    for (size_t j = lane; j < count; j += stride) {
+
+    HD void add(const double *sources, size_t j, size_t count, V point,
+                V tangent, double core2, bool gauss) {
         const V d = point - source(sources, j, count);
         const V dl = source(sources + 3*count, j, count);
         const double inv = 1.0 / sqrt(dot(d, d) + core2);
         field = field + cross(dl, d) * (inv * inv * inv);
-        if (k != 2) energy += dot(dl, tangent) * inv;
+        if (gauss) energy += dot(dl, tangent) * inv;
     }
+};
+
+HD void screen_point(int target, const double *geom, const double *sources,
+                     size_t count, double core2, double *out, double *energies) {
+    const size_t i = target / 3;
+    const int k = target % 3;
+    const V point = k == 2 ? vec(geom + 6*i) : source(sources, 2*i+k, count);
+    const V tangent = vec(geom + 6*i+3) * 0.5;
 #ifdef __CUDA_ARCH__
-    field = {warp_sum(field.x), warp_sum(field.y), warp_sum(field.z)};
-    energy = warp_sum(energy);
-#endif
-    if (lane == 0) {
-        store(out + 3ULL * target, field);
-        energies[target] = energy;
+    const int lane = threadIdx.x % warp;
+    ScreenSum sum;
+    for (size_t j = lane; j < count; j += warp)
+        sum.add(sources, j, count, point, tangent, core2, k != 2);
+    sum.field = {warp_sum(sum.field.x), warp_sum(sum.field.y), warp_sum(sum.field.z)};
+    sum.energy = warp_sum(sum.energy);
+    if (lane != 0) return;
+#else
+    // Tiny roundoff can switch a discrete attachment tripod. Keep the same
+    // lane assignments and reduction tree as CUDA, including partial warps.
+    ScreenSum lanes[warp]{};
+    for (size_t j = 0; j < count; ++j)
+        lanes[j % warp].add(sources, j, count, point, tangent, core2, k != 2);
+    for (int shift = warp / 2; shift; shift /= 2) {
+        for (int lane = 0; lane < shift; ++lane) {
+            lanes[lane].field = lanes[lane].field + lanes[lane + shift].field;
+            lanes[lane].energy += lanes[lane + shift].energy;
+        }
     }
+    const ScreenSum &sum = lanes[0];
+#endif
+    store(out + 3ULL * target, sum.field);
+    energies[target] = sum.energy;
 }
 
 #ifdef __CUDACC__
@@ -125,7 +145,7 @@ __global__ void screen_kernel(int n, const double *geom, const double *sources,
                               double core2, double *out, double *energies) {
     const unsigned target = blockIdx.x * (threads / warp) + threadIdx.x / warp;
     if (target < 3u * n)
-        screen_point(target, geom, sources, 2ULL*n, core2, out, energies, threadIdx.x % warp, warp);
+        screen_point(target, geom, sources, 2ULL*n, core2, out, energies);
 }
 #endif
 
@@ -403,7 +423,7 @@ extern "C" int gpu_screen(int n, const double *geom, double core, double *out, d
         sums.read(energies.data());
 #else
         for (int i = 0; i < 3*n; ++i)
-            screen_point(i, geom, sources.data(), count, core*core, out, energies.data(), 0, 1);
+            screen_point(i, geom, sources.data(), count, core*core, out, energies.data());
 #endif
         *energy = 0;
         for (double e : energies) *energy += e;

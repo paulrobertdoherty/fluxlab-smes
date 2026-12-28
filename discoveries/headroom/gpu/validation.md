@@ -1,5 +1,7 @@
 # Validation before a GPU rental
 
+This historical report predates the change to the host screening order. See the [H100 follow-up](H100.md) for the current measurements.
+
 The [measurements](validation.json) are from CPU execution. The CUDA path compiled for SM 90 and stopped at its device probe on this machine, which had no usable NVIDIA driver. The pilot returned nonzero and started no search. There are **no measured GPU speedups, costs or device parity results** in this report.
 
 ## Integrated comparisons

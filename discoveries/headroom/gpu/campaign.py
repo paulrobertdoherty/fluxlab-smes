@@ -1,6 +1,7 @@
 """Search coupled winding harmonics and independently verify frozen finalists on CPU."""
 import argparse
-from contextlib import closing
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from contextlib import ExitStack, closing, contextmanager
 from copy import deepcopy
 import csv
 import fcntl
@@ -91,8 +92,8 @@ def metadata(db, name, expected=None):
     return json.loads(row[0]) if row else expected
 
 
-def checkpoint(db, stop, worker, candidate, stage, q):
-    """Cache one finished solve. Never checkpoint a process or device exception."""
+def lookup(db, candidate, stage, q):
+    """Only the coordinator touches the checkpoint database."""
     key = candidate, stage, q["level"]
     # Unchanged catalog and winding parameters live once in the base request in meta.
     compact = dict(q, config={k: q["config"][k] for k in ("contour", "current", "fill")})
@@ -101,9 +102,12 @@ def checkpoint(db, stop, worker, candidate, stage, q):
     if row:
         if row[0] != request:
             raise ValueError(f"Request mismatch while replaying {key}")
-        return json.loads(row[1])
-    if stop():
-        raise Paused
+        return key, request, json.loads(row[1])
+    return key, request, None
+
+
+def solve(worker, candidate, stage, q):
+    """One native process owns the entire request, including its CLP model."""
     if stage != "screen" or (candidate % 100 == 0 and q["level"] == LEVELS[0]):
         print(f"Candidate {candidate}, {stage}, level {q['level']}", flush=True)
     start = time.monotonic()
@@ -114,16 +118,70 @@ def checkpoint(db, stop, worker, candidate, stage, q):
         case, = r["cases"]
         if (case["n"] != q["counts"][0] or r["drive"] <= 0 or r["peak"] <= 0
                 or any(case[k] < 0 for k in ("bearing", "fill", "pack", "beam", "attachments"))):
-            raise ValueError(f"Invalid screen output for {key}")
+            raise ValueError(f"Invalid screen output for candidate {candidate} at level {q['level']}")
         result = r
     else:
         result = evaluate(q, r)
-    elapsed = time.monotonic() - start
-    db.execute("INSERT INTO solves VALUES (?,?,?,?,?,?)", (*key, request, encode(result), elapsed))
+    return result, time.monotonic() - start
+
+
+def record(db, key, request, result, seconds):
+    db.execute("INSERT INTO solves VALUES (?,?,?,?,?,?)", (*key, request, encode(result), seconds))
     return result
 
 
-def search(args, db, stop, worker):
+@contextmanager
+def solver_pool(backend, size):
+    # Each process has private pipes and CLP state. Keep them across generations.
+    with ExitStack() as stack:
+        workers = [stack.enter_context(Runner(backend)) for _ in range(max(1, size))]
+        if any(w.info != workers[0].info for w in workers):
+            raise RuntimeError("Worker device mismatch")
+        yield workers
+
+
+def batch(db, stop, workers, stage, jobs):
+    """Bound in-flight trusses, checkpoint completions, return in submission order."""
+    results = []
+    todo = []
+    for candidate, q in jobs:
+        key, request, cached = lookup(db, candidate, stage, q)
+        if cached is None:
+            todo.append((len(results), key, request, q))
+        results.append(cached)
+
+    if not todo:
+        return results
+    idle = workers.copy()
+    pending = {}
+    todo.reverse()
+    failure = None
+    with ThreadPoolExecutor(max_workers=len(workers)) as executor:
+        while pending or (todo and failure is None):
+            while todo and idle and failure is None and not stop():
+                slot, key, request, q = todo.pop()
+                worker = idle.pop()
+                future = executor.submit(solve, worker, key[0], stage, q)
+                pending[future] = (worker, slot, key, request)
+            if not pending:
+                raise Paused
+            done, _ = wait(pending, return_when=FIRST_COMPLETED)
+            for future in done:
+                worker, slot, key, request = pending.pop(future)
+                idle.append(worker)
+                # Drain other running solves on a failure, preserving successful
+                # siblings for the next invocation. Never submit new work.
+                error = future.exception()
+                if error is not None:
+                    failure = failure or error
+                else:
+                    results[slot] = record(db, key, request, *future.result())
+        if failure is not None:
+            raise failure
+    return results
+
+
+def search(args, db, stop, workers):
     rng = random.Random(args.seed)
     elites, feasible = [], []
     screened, partial = 0, []
@@ -136,7 +194,11 @@ def search(args, db, stop, worker):
             screens = []
             for level in LEVELS:
                 req = dict(q, mode="screen", level=level, integrate=False)
-                r = checkpoint(db, stop, worker, candidate, "screen", req)
+                key, request, r = lookup(db, candidate, "screen", req)
+                if r is None:
+                    if stop():
+                        raise Paused
+                    r = record(db, key, request, *solve(workers[0], candidate, "screen", req))
                 if "error" in r:
                     break
                 screens.append(r)
@@ -147,8 +209,9 @@ def search(args, db, stop, worker):
         screened += len(pool)
         pool.sort()
         partial = sorted(partial + [(m, i) for m, i, _, _ in pool[:10]])[:10]
-        for _, candidate, genes, q in pool[:args.shortlist]:
-            m = checkpoint(db, stop, worker, candidate, "full", q)
+        shortlist = pool[:args.shortlist]
+        results = batch(db, stop, workers, "full", [(i, q) for _, i, _, q in shortlist])
+        for (_, candidate, genes, q), m in zip(shortlist, results):
             if m.get("study_pass"):
                 feasible.append((candidate, genes, q, m))
         # Preserve both low compression and high specific energy as parent choices.
@@ -172,15 +235,17 @@ def references():
                 if r["design"] in ("base512", "base480")}
 
 
-def verify(db, stop, worker, selection):
+def verify(db, stop, workers, selection):
     controls = references()
+    jobs = [(f["id"], dict(f["request"], level=level))
+            for f in selection["finalists"] for level in LEVELS]
+    results = iter(batch(db, stop, workers, "verify", jobs))
     finalists = []
     for chosen in selection["finalists"]:
         candidate = chosen["id"]
         checks = {}
         for level in LEVELS:
-            q = dict(chosen["request"], level=level)
-            m = checkpoint(db, stop, worker, candidate, "verify", q)
+            m = next(results)
             if m.get("study_pass"):
                 for name in ("base512", "base480"):
                     ref = controls[name, level]
@@ -219,9 +284,9 @@ def execute(args, db, stop):
     if selection is None:
         if args.stage == "verify":
             raise ValueError("Search incomplete. Resume the search first.")
-        with Runner(args.backend) as worker:
-            metadata(db, "device", worker.info)
-            selection = search(args, db, stop, worker)
+        with solver_pool(args.backend, min(args.workers, args.shortlist)) as workers:
+            metadata(db, "device", workers[0].info)
+            selection = search(args, db, stop, workers)
         metadata(db, "selection", selection)
     for f in selection["finalists"]:
         export(args.out / f"study_{f['id']}.json", f["request"])
@@ -230,8 +295,9 @@ def execute(args, db, stop):
     result = None
     if args.stage != "search" and selection["finalists"]:
         metadata(db, "cpu", backend_id("cpu"))
-        with Runner("cpu") as worker:
-            result = verify(db, stop, worker, selection)
+        count = len(selection["finalists"]) * len(LEVELS)
+        with solver_pool("cpu", min(args.workers, count)) as workers:
+            result = verify(db, stop, workers, selection)
     if args.stage != "search" or not selection["finalists"]:
         summary = dict(settings=settings, device=metadata(db, "device"), screen_passes=selection["screen_passes"],
                        full_passes=selection["full_passes"], cpu_id=metadata(db, "cpu"),
@@ -255,8 +321,12 @@ def options(argv=None):
     parser.add_argument("--population", type=int, default=16)
     parser.add_argument("--shortlist", type=int, default=3, help="Full level-10 evaluations per generation")
     parser.add_argument("--finalists", type=int, default=1, help="Number sent for CPU levels 7–10")
+    parser.add_argument("--workers", type=int, default=1,
+                        help="Concurrent structural solves across candidates or CPU verification meshes")
     parser.add_argument("--seconds", type=float, help="Soft limit per invocation, checked between solves")
     args = parser.parse_args(argv)
+    if args.workers < 1:
+        parser.error("Need at least one worker")
     if args.generations < 1 or args.population < 1 or not 0 <= args.shortlist <= args.population:
         parser.error("Need positive generations and population, with 0 <= shortlist <= population")
     if not 0 <= args.finalists <= args.generations * args.shortlist:

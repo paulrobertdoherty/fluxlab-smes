@@ -1,5 +1,6 @@
 """Gate accelerator results against FluxLab and time synchronous study requests."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 import json
 import math
@@ -150,6 +151,27 @@ def measure(q, backend, worker, references, args):
     return run
 
 
+def throughput(q, first, backend, count, references, serial_seconds):
+    """Time one concurrent wave of the same full request, then gate every result."""
+    with ExitStack() as stack:
+        workers = [first] + [stack.enter_context(Runner(backend)) for _ in range(count - 1)]
+        if any(w.info != first.info for w in workers):
+            raise RuntimeError("Worker device mismatch")
+        with ThreadPoolExecutor(max_workers=count) as executor:
+            start = perf_counter()
+            rows = list(executor.map(lambda worker: worker.run(q), workers))
+            elapsed = perf_counter() - start
+    maxima = {}
+    for row in rows:
+        values, _ = numbers(q, row)
+        for name, reference in references.items():
+            for group, delta in compare(reference, values).items():
+                key = f"{name}/{group}"
+                maxima[key] = max(maxima.get(key, 0.), delta)
+    return dict(workers=count, wall_seconds=elapsed, requests_per_hour=3600 * count / elapsed,
+                speedup_vs_single=count * serial_seconds / elapsed, max_abs_difference=maxima)
+
+
 def benchmark(args, report):
     modes = ["screen", "full"] if args.mode == "both" else [args.mode]
     backends = ["cpu"]
@@ -176,8 +198,12 @@ def benchmark(args, report):
                         print(case, level, mode, backend, file=sys.stderr, flush=True)
                         report["active"] = {"case": case, "level": level, "mode": mode, "backend": backend}
                         run = measure(q, backend, worker, references, args)
-                        del report["active"]
                         seconds = run["median_seconds"]
+                        if mode == "full" and args.workers > 1:
+                            report["active"]["workers"] = args.workers
+                            print(f"Checking {args.workers} concurrent {backend} solves", file=sys.stderr, flush=True)
+                            run["parallel"] = throughput(q, worker, backend, args.workers, references, seconds)
+                        del report["active"]
                         row["runs"][backend] = run
                         run["speedup_vs_cpu"] = row["runs"]["cpu"]["median_seconds"] / seconds
                         if backend == args.backend and args.hourly_usd is not None:
@@ -191,11 +217,15 @@ def main(argv=None):
     cli.add_argument("--mode", choices=("screen", "full", "both"), default="screen")
     cli.add_argument("--cases", nargs="+", choices=CASES, default=list(CASES))
     cli.add_argument("--levels", nargs="+", type=int, choices=range(7, 11), default=[7])
+    cli.add_argument("--workers", type=int, default=1,
+                     help="Additionally benchmark a concurrent batch per backend for full solves")
     cli.add_argument("--warmups", type=int, default=0)
     cli.add_argument("--repeats", type=int, default=1)
     cli.add_argument("--hourly-usd", type=float, help="Hourly price for the target worker's entire instance")
     cli.add_argument("--output", type=Path, help="JSON report, defaults to stdout")
     args = cli.parse_args(argv)
+    if args.workers < 1 or (args.workers > 1 and args.mode == "screen"):
+        cli.error("Need positive workers and full comparisons for parallel timing")
     if args.warmups < 0 or args.repeats < 1:
         cli.error("Need nonnegative warmups and positive repeats")
     if args.hourly_usd is not None and not (math.isfinite(args.hourly_usd) and args.hourly_usd > 0):

@@ -2,6 +2,7 @@
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import subprocess
 
@@ -34,7 +35,10 @@ class Runner:
             if probe.returncode:
                 raise RuntimeError(f"{self.backend} probe failed: {probe.stderr.strip()}")
             self.info = json.loads(probe.stdout)
-        self.process = subprocess.Popen([self.path], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        # Parallelism is across independent trusses. Avoid nested BLAS pools
+        # claiming the full CPU allocation in every worker.
+        env = dict(os.environ, OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1")
+        self.process = subprocess.Popen([self.path], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env)
         return self
 
     def run(self, request):
